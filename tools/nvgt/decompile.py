@@ -3820,6 +3820,25 @@ class FuncDecompiler:
             self.pending_global = None
             return
         if name in ("IncVi", "DecVi"):
+            #: **The increment reads the slot, so a value pending in it has
+            #: to be written out first.** `i += 1; i++;` compiles to
+            #: `ADDIi i i 1 ; IncVi i`, and the ADDIi's definition reaches
+            #: only the IncVi -- one definition, so its web looks like a
+            #: temporary and the value is parked in `temps`. Rendering the
+            #: increment by name then dropped it: Perilous Hearts'
+            #: `load_level` walks its level file two lines at a time, and
+            #: with the `+= 1` gone it read every parameter line as an event,
+            #: found one field where it wants three, and no level loaded.
+            #:
+            #: **Only a value nothing has read yet.** One that a read has
+            #: already folded -- Sable's `n = string_contains(...); if (n < 0)
+            #: ...; n++;` -- is in the output already, and promoting it here
+            #: wrote the call out a second time.
+            inc_off = _s16(ins.w_arg)
+            if inc_off > 0 and inc_off in self.temps \
+                    and inc_off in self.temp_bound \
+                    and inc_off not in self.consumed_temps:
+                self._promote_temp(inc_off)
             self._stmt(f"{self.name_of(_s16(ins.w_arg))}"
                        f"{'++' if name == 'IncVi' else '--'};")
             return
