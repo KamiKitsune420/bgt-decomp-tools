@@ -249,5 +249,54 @@ class ReusedLoopVariableTests(_BehaviourFixture):
         self.assertEqual(len(re.findall(r"^\s*u?int i;", body, re.M)), 1, body)
 
 
+class SwitchOutlierTests(_BehaviourFixture):
+    FIXTURE = "switch_outlier.nvgt"
+
+    def test_fixture_computes_its_documented_value(self):
+        # classify(1,1)=9, (1,2)=20, (1,5)=9, (1,11)=110, (1,14)=140,
+        # (2,7)=700, (2,3)=9, weighted by powers of ten.
+        self.assertEqual(self.expected, "80511109")
+
+    # A KNOWN defect (#28), reproduced here and marked expected-failure rather
+    # than shipped with a blind fix -- the repo's precedent for a structurer
+    # change (see TernaryExpressionTests). When a switch has an outlying case,
+    # the compiler tests it with `CMPIi ; JZ` before the range check and jump
+    # table; the recovery wraps the table in `if (a != c)` and leaves case c's
+    # body as fall-through, so `classify(1, 1)` returns 20 instead of 9. The
+    # recovery computes 80512220 against the source's 80511109.
+    #
+    # The fix is not local: folding the outlier into the switch also means
+    # dropping the table's own low-bound guard (`a >= 11`), or `a == 2` -- which
+    # is below it -- is skipped. That is the full scattered-switch-with-outlier
+    # recognition across `_begin_switch`, `_dense_switch_pattern`, the bound
+    # guards and case-body placement, which CLAUDE.md holds to a five-title
+    # before-and-after goto-count measurement that cannot be run here. Left
+    # reproduced so a measured fix starts from it; a fix turns these green and
+    # pytest reports the unexpected success.
+    @unittest.expectedFailure
+    def test_debug_build_behaves_identically(self):
+        super().test_debug_build_behaves_identically()
+
+    @unittest.expectedFailure
+    def test_stripped_build_behaves_identically(self):
+        super().test_stripped_build_behaves_identically()
+
+
+class FoldAcrossCallTests(_BehaviourFixture):
+    FIXTURE = "fold_across_call.nvgt"
+
+    def test_fixture_computes_its_documented_value(self):
+        # recompute() 7107 + g_side (5 + 100) * 1000.
+        self.assertEqual(self.expected, "112107")
+
+
+class CallPtrOutTests(_BehaviourFixture):
+    FIXTURE = "callptr_out.nvgt"
+
+    def test_fixture_computes_its_documented_value(self):
+        # run_checks(cb,5)=11 -> 1100; run_checks(cb,-5)=-1 -> +999.
+        self.assertEqual(self.expected, "2099")
+
+
 if __name__ == "__main__":
     unittest.main()

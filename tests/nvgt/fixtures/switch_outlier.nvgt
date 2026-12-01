@@ -1,0 +1,40 @@
+// A regression fixture for the outlying-switch-case bug (#28). When a switch
+// has a case whose value is far from a contiguous run, the compiler tests that
+// value with `CMPIi ; JZ` BEFORE the range check and jump table of the run.
+// The recovery turned the test around -- wrapping the table in `if (a != c)`
+// and putting case c's body after -- so every value NOT in the table fell into
+// case c. Here case 2 is the outlier and 11..14 the run; classify(1, 1) and
+// classify(1, 5) must reach the default (9), not case 2's body (20).
+int classify(int d, int a) {
+	switch (d) {
+		case 1:
+			switch (a) {
+				case 2: return 20;
+				case 11: return 110;
+				case 12: return 120;
+				case 13: return 130;
+				case 14: return 140;
+			}
+			break;
+		case 2:
+			switch (a) {
+				case 7: return 700;
+			}
+			break;
+	}
+	return 9;
+}
+
+void main() {
+	int total = 0;
+	total += classify(1, 1) * 1;         // 9   (bug: 20)
+	total += classify(1, 2) * 10;        // 20
+	total += classify(1, 5) * 100;       // 9   (bug: 20)
+	total += classify(1, 11) * 1000;     // 110
+	total += classify(1, 14) * 10000;    // 140
+	total += classify(2, 7) * 100000;    // 700
+	total += classify(2, 3) * 1000000;   // 9
+	file_put_contents("result.txt", "" + total);
+	file_put_contents("debug.bin", script_get_module("nvgt_game", 0).get_bytecode(false));
+	file_put_contents("strip.bin", script_get_module("nvgt_game", 0).get_bytecode(true));
+}

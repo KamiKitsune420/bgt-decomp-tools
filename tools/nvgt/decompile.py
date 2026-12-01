@@ -884,9 +884,21 @@ DUPLICATE_FOLDS = 3
 #: the wrong music and drained its own playlist.
 DUPLICATE_COPY_FOLDS = 2
 
+#: ...and ONE where the bind is a call's returned HANDLE. A returned object has
+#: an identity, so folding the call into even a second read does not re-read the
+#: first object -- it RUNS the call again and makes a second object. The guard
+#: counts a read only once a statement has run since the bind, so this shape
+#: (read once in the binding statement, uncounted; once after, counted 1) slips
+#: under both thresholds above. `object_binds` is the set of such binds, filled
+#: in the `STOREOBJ` handler and in `_refcpy`'s non-borrowed branch when the
+#: stored atom is a call. Borrowed handles are left alone (#20).
+DUPLICATE_OBJECT_FOLDS = 1
+
 
 def _fold_limit(fd: "FuncDecompiler", key: tuple) -> int:
     """How many folds of this bind are too many."""
+    if key in getattr(fd, "object_binds", ()):
+        return DUPLICATE_OBJECT_FOLDS
     return (DUPLICATE_COPY_FOLDS if key in fd.copy_binds else DUPLICATE_FOLDS)
 
 
@@ -2266,6 +2278,10 @@ class FuncDecompiler:
         #: (slot, bind position) for every bind that arrived through
         #: `CpyVtoV4`/`CpyVtoV8` -- the compiler's own declaration idiom.
         self.copy_binds: set[tuple[int, int]] = set()
+        #: (slot, bind position) for a bind of a call's returned HANDLE --
+        #: `STOREOBJ`, or a `RefCpyV` handle-copy of it -- whose fold limit is
+        #: one, because re-folding the call makes a second object (#20).
+        self.object_binds: set[tuple[int, int]] = set()
         #: {call text: bytecode position} for every IMPURE call the
         #: simulation rendered. `Atom("call", ...)` is the kind for any
         #: computed expression -- `!active`, `(count - 6)` -- so the atom
@@ -2943,12 +2959,12 @@ class FuncDecompiler:
         self._append_stmt("", text)
 
     def _append_stmt(self, type_name: str, text: str) -> None:
-        self._order_out_arguments(text)
+        text = self._order_out_arguments(text)
         self.stmt_count += 1
         self.stmt_texts.append(text)
         self.events.append(Event("stmt", self._pos(), (type_name, text)))
 
-    def _order_out_arguments(self, text: str) -> None:
+    def _order_out_arguments(self, text: str) -> str:
         """Run a deferred call before the first statement that reads its output.
 
         A call whose value is used later -- typically as a condition -- is
@@ -3003,11 +3019,17 @@ class FuncDecompiler:
                     Event("stmt", pos, (dt.format(), f"{local} = {calltxt};")))
             for a in holders:
                 a.text = a.text.replace(calltxt, local)
+            # ...and the statement that TRIGGERED the capture can hold the call
+            # itself -- the call's own argument list names its out locals -- so
+            # it is rewritten too, or the call comes out twice: once here and
+            # once in that statement (#23).
+            text = text.replace(calltxt, local)
             # The call has been emitted here; if its own return value was never
             # consumed it is still pending as a bare statement, and flushing that
             # would emit the call a second time (`d.get(...)` twice).
             if self.pending_value_call == calltxt:
                 self.pending_value_call = None
+        return text
 
     # -- main loop ------------------------------------------------------------
 
@@ -3564,7 +3586,11 @@ class FuncDecompiler:
             if self.stack and ins.prop_name:
                 pname = self._short_prop(ins.prop_name, ins.w_arg)
                 base = self._deref(self.stack[-1]).text
-                text = pname if base in ("this", pname) else f"{base}.{pname}"
+                #: `this` elides, but a base whose text merely EQUALS the
+                #: property name is a different object with the same name --
+                #: a global, or a `this` member with a member of its own
+                #: named alike -- so it must keep its base (#21).
+                text = pname if base == "this" else f"{base}.{pname}"
                 if base == "this" and (pname in self.var_names.values()
                                        or pname in self._local_names
                                        or self._inherited_property(pname)):
@@ -3626,7 +3652,13 @@ class FuncDecompiler:
             if ins.string_const is not None and name in ("PGA", "PshGPtr"):
                 self.stack.append(Atom("const", f'"{_esc(ins.string_const)}"', 1))
             else:
-                self.stack.append(Atom("global", ins.global_name or "<?global>", 1,
+                gname = ins.global_name or "<?global>"
+                # A global read inside a method that has a PROPERTY of the same
+                # name reads as the property unless the global scope is said out
+                # loud: `@this.pack = ::pack;` came out `@pack = pack;` (#30.1).
+                if ins.global_name and self._property_of_enclosing_class(gname):
+                    gname = "::" + gname
+                self.stack.append(Atom("global", gname, 1,
                                        is_ptr=name != "PshG4",
                                        data_type=self.global_types.get(ins.global_name)))
             return
@@ -3665,7 +3697,15 @@ class FuncDecompiler:
         if name == "STOREOBJ":
             src = self.obj_reg or (self.value_reg
                                    if not self.value_reg.is_ptr else None)
-            self._bind(_s16(ins.w_arg), src or Atom("raw", "<?objreg>"))
+            dest = _s16(ins.w_arg)
+            stored = src or Atom("raw", "<?objreg>")
+            self._bind(dest, stored)
+            # A call's returned handle has an identity, so re-folding the call
+            # makes a SECOND object rather than re-reading the first. Cap its
+            # fold at one (#20).
+            if (stored.kind == "call" and stored.text in self.call_sites
+                    and dest in self.temp_bound):
+                self.object_binds.add((dest, self.temp_bound[dest][0]))
             self.obj_reg = None
             self.value_reg = Atom("raw", "<?reg>")
             self.pending_value_call = None
@@ -3689,11 +3729,30 @@ class FuncDecompiler:
             if value is not None and value.kind == "call" and off not in self.consumed_temps:
                 self._stmt(f"{value.text};")
             self.consumed_temps.discard(off)
-            # FREE also zeroes the frame slot. The compiler uses this to pass
-            # null handles even when no ClrVPtr instruction is present.
-            if not self.is_named_here(off):
-                self.consumed_temps.discard(off)
+            # **FREE ends the handle's life, so the slot holds `null` until the
+            # next write.** For an UNNAMED slot, binding null folds a later
+            # straight-line read to null -- the compiler's idiom for passing a
+            # null handle with no `ClrVPtr`.
+            #
+            # For a NAMED slot, nulling unconditionally is NOT safe: the
+            # behavioural round-trip proved it (`handles()` throws a runtime
+            # null), because a slot can be FREE'd while its object lives on
+            # through another handle, or the slot is reused. So the named case
+            # is restricted to the one pattern that is unambiguous and has
+            # nothing reading the slot afterwards: `FREE v ; LOADOBJ v` is
+            # `return null`, which otherwise came out `return local_4` for a
+            # loop-carried handle the web analysis calls a variable (#26, shape
+            # 1). The broader named straight-line and loop-carried cases
+            # (shapes 2 and 3) need flow analysis and are left as the
+            # reporter's documented direction.
+            nxt = next((self.instrs[j]
+                        for j in range(self.k + 1, len(self.instrs))
+                        if self.instrs[j].name != "SUSPEND"), None)
+            returns_null = (nxt is not None and nxt.name == "LOADOBJ"
+                            and _s16(nxt.w_arg) == off)
+            if not self.is_named_here(off) or returns_null:
                 self.temps[off] = Atom("null", "null", 2)
+                self.temp_bound.pop(off, None)
             return                       # end of a temp lifetime: no source
         if name in ("RefCpyV", "REFCPY"):
             self._refcpy(ins)
@@ -5288,7 +5347,13 @@ class FuncDecompiler:
                 self.temp_bound[off] = (self._pos(), self.stmt_count)
                 self.consumed_temps.add(off)
                 return
-            self._bind(off, self._deref(src))
+            value = self._deref(src)
+            self._bind(off, value)
+            # A handle copy of a call's returned object is still that one
+            # object: cap its fold at one so the call is not re-run (#20).
+            if (value.kind == "call" and value.text in self.call_sites
+                    and off in self.temp_bound):
+                self.object_binds.add((off, self.temp_bound[off][0]))
         else:  # REFCPY
             dest = self.stack.pop() if self.stack else Atom("raw", "<?>")
             src = self.stack[-1] if self.stack else Atom("raw", "<?>")
@@ -5420,6 +5485,10 @@ class FuncDecompiler:
         args = []
         out_locals = []
         handle_any_args = set()
+        #: {index: real type} for a `?&in` argument whose type is in the hidden
+        #: TYPEID rather than the `?` placeholder `fr.param_types[index]`, so
+        #: the final normalisation renders a bool `1` as `true` (#30.3).
+        question_types: dict[int, DataType] = {}
         for index in range(nparams):
             arg = self.stack.pop() if self.stack else Atom("raw", "<?>")
             dt = fr.param_types[index]
@@ -5436,6 +5505,14 @@ class FuncDecompiler:
                     if output_type.is_object_handle:
                         handle_any_args.add(index)
             direction = fr.in_out_flags[index] if index < len(fr.in_out_flags) else 0
+            # A `?&in` constant's real type is the TYPEID, not the `?`
+            # placeholder: `d.set("seen", true)` pushes `SetV1 v 1` with a bool
+            # type id, and normalising to `?` left it the integer `1`, changing
+            # the saved value's type from bool to int (#30.3). Scalars only --
+            # a handle type id is handled by `handle_any_args`.
+            if (dt.token_type == 60 and dt.is_reference and not direction & 2
+                    and output_type is not dt and not output_type.is_object_handle):
+                question_types[index] = output_type
             if direction & 2 and arg.is_ptr and arg.offset is not None and arg.offset > 0:
                 off = arg.offset
                 # **A `?&` argument carries its type to the callee, so a
@@ -5520,6 +5597,23 @@ class FuncDecompiler:
                     #: omission as the copy-constructed temp above.
                     self.temp_bound[off] = (self._pos(), self.stmt_count)
                 else:
+                    #: **A slot passed as a handle `&out` must be DECLARED a
+                    #: handle.** A `msg@&out` parameter with a value-declared
+                    #: slot came out `msg local_6;` while `_normalize_arg`
+                    #: passed `@local_6` (a value script class meeting a handle
+                    #: param), which is "Output argument expression is not
+                    #: assignable" (#25). The callee's own signature says it is
+                    #: a handle, so this is read rather than guessed. Upgrading
+                    #: the type also drops the spurious `@`, since a handle
+                    #: variable is passed to a handle `&out` as itself.
+                    if dt.is_object_handle and dt.obj_type is not None:
+                        declared = self.var_types.get(off)
+                        if (declared is not None
+                                and not declared.is_object_handle
+                                and declared.obj_type is not None):
+                            upgraded = copy.copy(declared)
+                            upgraded.is_object_handle = True
+                            self.var_types[off] = upgraded
                     arg = self.var_atom(off)
                     #: **A named slot needs ordering too.** It passes
                     #: straight through with no synthesised local, so
@@ -5544,7 +5638,7 @@ class FuncDecompiler:
         # popping yields parameter order directly (verified CALL + CALLSYS)
         args = [self._deref(a) for a in args]
         if fr is not None:
-            args = [self._normalize_arg(a, fr.param_types[i])
+            args = [self._normalize_arg(a, question_types.get(i, fr.param_types[i]))
                     for i, a in enumerate(args)]
         args = [Atom(a.kind, "@" + a.text, a.dw_size, data_type=a.data_type)
                 if i in handle_any_args and a.kind != "null"
@@ -5729,6 +5823,19 @@ class FuncDecompiler:
                 if not args:
                     if self.is_named_here(dst.offset):
                         self._emit_declare(dst.offset)   # `string s;`
+                        #: A default construction INSIDE A LOOP runs on every
+                        #: pass, but its declaration is hoisted OUT of the loop
+                        #: -- so a string built there grows across passes
+                        #: ("item item item ...") with nothing resetting it.
+                        #: Emit a reset where it was constructed, which the
+                        #: structurer keeps inside the loop body (#30.2). A
+                        #: construct that is not in a loop is untouched, because
+                        #: no back edge spans it.
+                        now = self._pos()
+                        if any(head <= now <= back
+                               for head, back in self.back_edges):
+                            reset = '""' if typename == "string" else f"{typename}()"
+                            self._stmt(f"{self.name_of(dst.offset)} = {reset};")
                     else:
                         self.consumed_temps.discard(dst.offset)
                         self.temps[dst.offset] = Atom("const", '""') if typename == "string" else Atom("call", f"{typename}()")
@@ -5844,9 +5951,21 @@ class FuncDecompiler:
                     self._bind(pop_out.offset, Atom("call", text, data_type=ret))
                 return
             if meth == "opAssign" and args:
+                #: `opAssign` COPIES value into the existing object. Binding the
+                #: slot to the source aliases it: later reads name the source,
+                #: `@v = x;` comes out where the source wrote `v = x;`, and
+                #: writes to the copy go to the original (#27). That is safe
+                #: only for a VALUE type, where the copy is indistinguishable
+                #: from the source until the source changes. For a reference
+                #: receiver -- a script class, `array<T>`, `dictionary` -- the
+                #: copy is emitted as a statement and the slot keeps its own
+                #: object.
+                ref_receiver = (obj.data_type is not None
+                                and self._is_reference_type(obj.data_type))
                 if pop_this.kind == "list_elem":
                     self.list_values.setdefault(pop_this.offset, {})[pop_this.list_index] = args[0]
-                elif pop_this.is_ptr and pop_this.offset is not None:
+                elif (pop_this.is_ptr and pop_this.offset is not None
+                        and not ref_receiver):
                     self._bind(pop_this.offset, args[0])
                 else:
                     self._stmt(f"{obj.text} = {args[0].text};")
@@ -5936,6 +6055,16 @@ class FuncDecompiler:
                 calltxt = f"{cls}::{meth}({', '.join(a.text for a in args)})"
         else:
             qualified = (fr.namespace_ + "::" if fr and fr.namespace_ else "") + base
+            # A namespaced class's generated factory carries no namespace of
+            # its own, so constructing it from outside the namespace came out
+            # bare (`engine(true)` -> "No matching symbol 'engine'"). A factory
+            # IS the class (`fr.name == ret.obj_type.name`), so it takes the
+            # class's namespace; a qualified name is valid inside it too (#22).
+            if (fr is not None and not fr.namespace_ and ret is not None
+                    and ret.obj_type is not None
+                    and fr.name == ret.obj_type.name
+                    and getattr(ret.obj_type, "namespace_", "")):
+                qualified = ret.obj_type.namespace_ + "::" + base
             # A global function the enclosing class also has a method for
             # needs the global scope said out loud, or the method shadows it
             # and the compiler reports the wrong candidate: Crazy Party's
@@ -6171,6 +6300,24 @@ class FuncDecompiler:
             owner = getattr(owner, "derived_from", None)
         return False
 
+    def _property_of_enclosing_class(self, name: str) -> bool:
+        """Does the class this body belongs to declare a PROPERTY of this name?
+
+        The property mirror of `_shadowed_by_enclosing_class`: a global
+        VARIABLE read inside a method that has a member of the same name comes
+        out unqualified and reads as the property, so `@this.pack = ::pack;`
+        became `@pack = pack;` -- the property assigned to itself. Inherited
+        properties shadow too, so the bases are walked (#30.1)."""
+        owner = self.fn.object_type if self.fn is not None else None
+        seen = set()
+        while owner is not None and id(owner) not in seen:
+            seen.add(id(owner))
+            for prop in owner.properties or ():
+                if prop and prop[0] == name:
+                    return True
+            owner = getattr(owner, "derived_from", None)
+        return False
+
     def _funcdef_matching(self, fn) -> str:
         """The module's funcdef with this function's signature, if just one has it.
 
@@ -6243,10 +6390,45 @@ class FuncDecompiler:
         ret = fr.return_type if fr is not None else None
         has_out = ret is not None and _needs_out_ref(ret)
         pop_out = self.stack.pop() if has_out and self.stack else None
-        args = [self._deref(self.stack.pop() if self.stack else Atom("raw", "<?>"))
-                for _ in range(nparams)]
-        if fr is not None:
-            args = [self._normalize_arg(a, fr.param_types[index]) for index, a in enumerate(args)]
+        # **A funcdef's `&out` parameter is passed by reference, not by value.**
+        # This popped and deref'd every argument uniformly, so an out slot came
+        # out as its own value -- a freshly default-constructed string folded to
+        # `""` -- and the call rendered `cb(n, "", "")`, which is "Output
+        # argument expression is not assignable" and never fills the caller's
+        # variables (#24). Out parameters now pass the slot (named) or a
+        # synthesised out-local (unnamed), the same way `_call` does for a
+        # direct call.
+        raw_args = [self.stack.pop() if self.stack else Atom("raw", "<?>")
+                    for _ in range(nparams)]
+        args = []
+        out_locals = []
+        for index, raw in enumerate(raw_args):
+            direction = (fr.in_out_flags[index]
+                         if fr is not None and index < len(fr.in_out_flags) else 0)
+            dt = fr.param_types[index] if fr is not None else None
+            if (direction & 2 and raw.is_ptr and raw.offset is not None
+                    and raw.offset > 0 and dt is not None):
+                ooff = raw.offset
+                if self.is_named_here(ooff):
+                    args.append(self.var_atom(ooff))
+                    out_locals.append(self.name_of(ooff))
+                else:
+                    local = f"__nvgt_out_{ooff}_{ins.pos}"
+                    output_type = copy.copy(dt)
+                    output_type.is_reference = output_type.is_readonly = False
+                    as_handle = dt.is_object_handle
+                    self._append_stmt(output_type.format(), f"{local};")
+                    args.append(Atom("var", ("@" if as_handle else "") + local,
+                                     data_type=output_type))
+                    out_locals.append(local)
+                    self.consumed_temps.discard(ooff)
+                    self.temps[ooff] = Atom("var", local, data_type=output_type)
+                    self.temp_bound[ooff] = (self._pos(), self.stmt_count)
+                continue
+            a = self._deref(raw)
+            if fr is not None:
+                a = self._normalize_arg(a, fr.param_types[index])
+            args.append(a)
         callable_text = self._slot_atom(off).text.lstrip("@")
         calltxt = f"{callable_text}({', '.join(a.text for a in args)})"
         if has_out and pop_out is not None and pop_out.offset is not None:
@@ -6256,6 +6438,8 @@ class FuncDecompiler:
             self.pending_value_call = calltxt
             self.pending_value_call_pos = self._pos()
             self._record_call(ins, calltxt, fr, ret)
+            if out_locals:
+                self.deferred_out_calls[calltxt] = (ret, out_locals, self._pos())
         else:
             self._stmt(f"{calltxt};")
 

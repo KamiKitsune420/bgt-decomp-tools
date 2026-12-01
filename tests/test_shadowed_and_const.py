@@ -131,7 +131,7 @@ class AConstLocalThatIsAssignedLater(unittest.TestCase):
         fd.instrs = [_Pos(0), _Pos(1)]
         fd.k = 0
         fd._snapshot_pushed = lambda off: None
-        fd._order_out_arguments = lambda text: None
+        fd._order_out_arguments = lambda text: text
         fd._normalize_arg = lambda a, d: a
         fd.fn = Function()
         fd.fn.object_type = None

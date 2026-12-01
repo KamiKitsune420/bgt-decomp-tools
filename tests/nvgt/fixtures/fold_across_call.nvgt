@@ -1,0 +1,40 @@
+// A regression fixture for folds that cross a call (#29), covering the two
+// shapes a round-trip can observe:
+//
+// recompute() -- shape 1: a member snapshotted into a local BEFORE a method
+// that writes it, used after. `before` must hold the pre-call value, so a fold
+// that re-reads `x` after shift() is wrong. (This already decompiles correctly;
+// the fixture pins it.)
+//
+// build() -- shape 2: a call whose result goes to a local nobody reads must
+// keep its statement -- not be dropped or reordered. side() has a visible side
+// effect (it writes a global), so dropping it is observable.
+int g_side = 0;
+
+class mover {
+	int x;
+	mover(int xx) { x = xx; }
+	void shift(int by) { x += by; }
+	int recompute() {
+		int before = x;
+		shift(100);
+		return before * 1000 + x;        // 7*1000 + 107 = 7107
+	}
+}
+
+int side(int n) { g_side += n; return n; }
+
+void build() {
+	int unused = side(5);                // result unread -- the call must stay
+	g_side += 100;
+}
+
+void main() {
+	mover m(7);
+	build();
+	int total = m.recompute();           // 7107
+	total += g_side * 1000;              // (5 + 100) * 1000 = 105000
+	file_put_contents("result.txt", "" + total);
+	file_put_contents("debug.bin", script_get_module("nvgt_game", 0).get_bytecode(false));
+	file_put_contents("strip.bin", script_get_module("nvgt_game", 0).get_bytecode(true));
+}

@@ -1,0 +1,33 @@
+// A regression fixture for CallPtr with &out parameters (#24). A funcdef held
+// in a variable and called (CallPtr) whose funcdef has `&out` parameters was
+// recovered in the wrong order -- the out copies placed BEFORE the call, and a
+// second out whose fresh temp was never written folded to the literal "". Here
+// run_checks fills `a` and `b` through the callback and reads them after; the
+// result is sensitive to both out values reaching the caller.
+funcdef bool checker(int, string&out, string&out);
+
+bool impl(int n, string&out x, string&out y) {
+	x = "yes";
+	y = "no";
+	return n > 0;
+}
+
+int run_checks(checker@ cb, int n) {
+	string a, b;
+	if (cb(n, a, b)) {
+		int r = 0;
+		if (a == "yes") r += 1;
+		if (b == "no") r += 10;
+		return r;
+	}
+	return -1;
+}
+
+void main() {
+	checker@ cb = impl;
+	int total = run_checks(cb, 5) * 100 + (run_checks(cb, -5) + 1000);
+	// run_checks(cb,5)=11 -> 1100; run_checks(cb,-5)=-1 -> 999; total 2099
+	file_put_contents("result.txt", "" + total);
+	file_put_contents("debug.bin", script_get_module("nvgt_game", 0).get_bytecode(false));
+	file_put_contents("strip.bin", script_get_module("nvgt_game", 0).get_bytecode(true));
+}

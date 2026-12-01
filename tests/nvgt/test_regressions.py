@@ -2524,7 +2524,7 @@ class PushedValueTests(unittest.TestCase):
         fd.consumed_temps, fd.mixed_boolean_slots = set(), set()
         fd.k, fd.instrs = 0, [None]
         fd._pos = lambda: 264
-        fd._order_out_arguments = lambda text: None
+        fd._order_out_arguments = lambda text: text
         for name, value in attrs.items():
             setattr(fd, name, value)
         return fd
