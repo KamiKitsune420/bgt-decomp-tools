@@ -114,6 +114,10 @@ class DataType:
     is_reference: bool = False
     is_readonly: bool = False
     template_subtypes: list = field(default_factory=list)  # for 'a' entries
+    #: set when a funcdef slot's type was GUESSED from the single-module-funcdef
+    #: rule rather than recorded in the module -- so retype_funcdef_slots may
+    #: correct it, and a type the records state outright is left alone.
+    guessed_funcdef: bool = False
 
     def format(self, default_ns: str = "") -> str:
         if self.obj_type is not None:

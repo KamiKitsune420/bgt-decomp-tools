@@ -969,7 +969,7 @@ class Builder:
                 if len(self._funcdefs) != 1:
                     continue
                 dt = DataType(token_type=5, obj_type=self._funcdefs[0],
-                              is_object_handle=True)
+                              is_object_handle=True, guessed_funcdef=True)
             variables.append(asreader.ScriptVariable(stack_offset=offset, type=dt))
             strong.pop(offset, None)
             weak.pop(offset, None)
@@ -1653,7 +1653,8 @@ def retype_funcdef_slots(m: Module) -> int:
                 var = slots.get(_s16(back.w_arg))
                 if var is None or var.type.obj_type is None:
                     continue
-                if var.type.obj_type.name not in guessed:
+                if (var.type.obj_type.name not in guessed
+                        or not getattr(var.type, "guessed_funcdef", False)):
                     continue
                 var.type = DataType(token_type=5, obj_type=want.obj_type,
                                     is_object_handle=True)

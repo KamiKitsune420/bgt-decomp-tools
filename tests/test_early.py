@@ -1005,7 +1005,8 @@ def test_the_callee_corrects_a_guessed_funcdef_slot():
 
     slot = ScriptVariable(stack_offset=16,
                           type=DataType(token_type=5, obj_type=menu,
-                                        is_object_handle=True))
+                                        is_object_handle=True,
+                                        guessed_funcdef=True))
     body = Function.__new__(Function)
     body.name = "map_deserialize"
     body.variables = [slot]
@@ -1048,7 +1049,8 @@ def test_a_callee_that_wants_the_MODULE_funcdef_changes_nothing():
 
     slot = ScriptVariable(stack_offset=3,
                           type=DataType(token_type=5, obj_type=menu,
-                                        is_object_handle=True))
+                                        is_object_handle=True,
+                                        guessed_funcdef=True))
     body = Function.__new__(Function)
     body.name = "set_callback"
     body.variables = [slot]
@@ -1087,7 +1089,8 @@ def test_a_callee_with_more_than_one_parameter_is_declined():
 
     slot = ScriptVariable(stack_offset=16,
                           type=DataType(token_type=5, obj_type=menu,
-                                        is_object_handle=True))
+                                        is_object_handle=True,
+                                        guessed_funcdef=True))
     body = Function.__new__(Function)
     body.name = "f"
     body.variables = [slot]
@@ -1096,6 +1099,47 @@ def test_a_callee_with_more_than_one_parameter_is_declined():
     m.funcdefs = [type("F", (), {"name": "menu_callback"})()]
     m.saved_functions = [body]
     assert B.retype_funcdef_slots(m) == 0
+
+
+def test_a_RECORDED_funcdef_slot_is_left_alone():
+    """A build that names its funcdefs in `objVariableTypes` records the slot
+    outright, so its type is NOT a guess -- even fed to a one-parameter call
+    whose parameter is a different funcdef, it must be left exactly as it is.
+    This is the Manamon 2 case: the slot carries the mark `guessed_funcdef`
+    only when the single-module-funcdef rule set it."""
+    import bgt_asir as B
+    from nvgt.asreader import (DataType, Function, Instr, Module, ScriptVariable,
+                               TypeInfo)
+    recorded = TypeInfo(name="event", kind="funcdef")
+    want = TypeInfo(name="pathfinder_callback", kind="app")
+    callee = Function.__new__(Function)
+    callee.name = "set_callback_function"
+    callee.param_types = [DataType(token_type=5, obj_type=want,
+                                   is_object_handle=True)]
+
+    def ins(name, w=0, ref=None):
+        i = Instr.__new__(Instr)
+        i.name = name
+        for f in ("w_arg", "w_arg2", "dw_arg", "qw_arg", "pos", "op", "size"):
+            setattr(i, f, 0)
+        i.w_arg = w
+        i.bc_type = "asBCTYPE_W_ARG"
+        i.func_ref = ref
+        return i
+
+    #: no guessed_funcdef mark: the module recorded this slot's type
+    slot = ScriptVariable(stack_offset=16,
+                          type=DataType(token_type=5, obj_type=recorded,
+                                        is_object_handle=True))
+    body = Function.__new__(Function)
+    body.name = "f"
+    body.variables = [slot]
+    body.bytecode = [ins("VAR", 16), ins("CALLSYS", 0, callee)]
+    m = Module.__new__(Module)
+    m.funcdefs = [type("F", (), {"name": "event"})()]
+    m.saved_functions = [body]
+    assert B.retype_funcdef_slots(m) == 0
+    assert slot.type.obj_type.name == "event"
 
 
 # ---------------------------------------------------------------------------
