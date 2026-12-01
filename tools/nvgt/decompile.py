@@ -3626,7 +3626,10 @@ class FuncDecompiler:
             if ins.string_const is not None and name in ("PGA", "PshGPtr"):
                 self.stack.append(Atom("const", f'"{_esc(ins.string_const)}"', 1))
             else:
-                self.stack.append(Atom("global", ins.global_name or "<?global>", 1,
+                gname = ins.global_name or "<?global>"
+                if ins.global_name and self._property_of_enclosing_class(gname):
+                    gname = "::" + gname
+                self.stack.append(Atom("global", gname, 1,
                                        is_ptr=name != "PshG4",
                                        data_type=self.global_types.get(ins.global_name)))
             return
@@ -6167,6 +6170,18 @@ class FuncDecompiler:
             seen.add(id(owner))
             for method in owner.methods or ():
                 if method is not None and method.name == name:
+                    return True
+            owner = getattr(owner, "derived_from", None)
+        return False
+
+    def _property_of_enclosing_class(self, name: str) -> bool:
+        """Does the class this body belongs to (or a base) have a property of this name?"""
+        owner = self.fn.object_type
+        seen = set()
+        while owner is not None and id(owner) not in seen:
+            seen.add(id(owner))
+            for prop in owner.properties or ():
+                if prop and prop[0] == name:
                     return True
             owner = getattr(owner, "derived_from", None)
         return False

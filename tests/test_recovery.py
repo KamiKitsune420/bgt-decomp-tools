@@ -1651,6 +1651,40 @@ def test_a_global_call_shadowed_by_a_method_is_qualified():
     assert not decompile.FuncDecompiler._shadowed_by_enclosing_class(stub, "anything")
 
 
+def test_a_global_variable_shadowed_by_a_property_is_qualified():
+    """`::g` when the enclosing class has a property named `g`.
+
+    `pack_t pack;` at global scope and `class rsys { pack_t@ pack; ... }`:
+    the method's `@this.pack = ::pack;` came out as `@pack = pack;`, which
+    assigns the property to itself, so the property stays null and the first
+    use is a null access. The function form of this is above; a property
+    shadows a global VARIABLE the same way, inherited ones included.
+    """
+    class Fn:
+        def __init__(self, name):
+            self.name = name
+
+    class Ti:
+        def __init__(self, properties, base=None):
+            self.properties, self.derived_from = properties, base
+            self.methods = []
+
+    class Stub:
+        pass
+
+    stub = Stub()
+    stub.fn = Fn("handle_pack")
+    stub.fn.object_type = Ti([("pack", None, 0)])
+    assert decompile.FuncDecompiler._property_of_enclosing_class(stub, "pack")
+    assert not decompile.FuncDecompiler._property_of_enclosing_class(stub, "other")
+
+    stub.fn.object_type = Ti([], base=Ti([("menu", None, 0)]))
+    assert decompile.FuncDecompiler._property_of_enclosing_class(stub, "menu")
+
+    stub.fn.object_type = None
+    assert not decompile.FuncDecompiler._property_of_enclosing_class(stub, "pack")
+
+
 def test_a_delegate_passed_as_an_argument_names_its_funcdef():
     """With no `STOREOBJ` after it there is no slot to take the type from.
 
