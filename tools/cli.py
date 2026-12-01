@@ -476,6 +476,8 @@ def cmd_tonvgt(args: argparse.Namespace) -> int:
         argv.append("--no-compile")
     if args.json:
         argv += ["--json", args.json]
+    if getattr(args, "source_codepage", None):
+        argv += ["--source-codepage", args.source_codepage]
     return _run(bgt_to_nvgt.main, argv, prog="bgt tonvgt")
 
 
@@ -1093,6 +1095,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-compile", action="store_true",
                    help="convert without asking the compiler")
     p.add_argument("--json", metavar="FILE", help="write the report")
+    p.add_argument("--source-codepage", metavar="ENC",
+                   help="the code page the BGT sources were authored in "
+                        "(default: the system ANSI code page)")
     p.set_defaults(func=cmd_tonvgt)
 
     p = sub.add_parser("rename",

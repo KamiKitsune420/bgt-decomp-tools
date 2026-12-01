@@ -354,3 +354,23 @@ def test_batch_unsafe_paths_are_copied_before_reaching_analyzeheadless():
             assert fh.read() == b"MZ"
     else:
         assert safe == src
+
+
+def test_tonvgt_forwards_source_codepage(monkeypatch):
+    """`bgt tonvgt` builds its own argv for `bgt_to_nvgt.main`, so a flag the
+    module accepts can be dropped on the floor by the CLI. `--source-codepage`
+    was (#17). This keeps the two parsers from drifting again: it must reach
+    `bgt_to_nvgt.main` as given."""
+    seen = {}
+
+    def fake_main():
+        seen["argv"] = list(sys.argv)
+        return 0
+
+    monkeypatch.setattr(cli.bgt_to_nvgt, "main", fake_main)
+    rc = cli.main(["tonvgt", "proj", "-o", "out",
+                   "--no-compile", "--source-codepage", "cp1252"])
+    assert rc == 0
+    argv = seen["argv"]
+    i = argv.index("--source-codepage")
+    assert argv[i + 1] == "cp1252"
