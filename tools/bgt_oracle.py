@@ -675,6 +675,29 @@ int list_of_expressions(int seed)
     return total;
 }
 
+// A handle filled through a `@&out` argument and then copied into a local.
+// The named out-slot recorded no atom for the value the callee wrote, so a
+// later unbound read fell to the null fallback -- `@local_5 = null;` -- and
+// every use read null. Manamon 2's online layer took the ECDH key object out
+// of `begin_initiate_request(ecdh@ &out)` and passed `null` on, so the
+// connection failed on the first request (#32). `out_thing` is a script
+// class, but the defect is in the unbound-handle read and does not depend on
+// that; the guard reports the loss as -1 rather than dereferencing null.
+class out_thing { int value; }
+int fill_out_thing(out_thing@ &out made)
+{
+    @made = out_thing();
+    made.value = 7;
+    return 3;
+}
+int out_handle_argument()
+{
+    out_thing@ got;
+    int code = fill_out_thing(got);
+    if (@got == null) return -1;
+    return ((code * 100) + got.value);
+}
+
 // Global initialisation ORDER: a global initialised from another global. A
 // split that moves a declaration compiles perfectly and changes this, which
 // is the whole reason `verify` exists.
@@ -740,6 +763,7 @@ void main()
     report += "ternary_mid=" + nested_ternary(7) + "|";
     report += "ternary_high=" + nested_ternary(9) + "|";
     report += "handle_identity=" + handle_identity() + "|";
+    report += "out_handle_argument=" + out_handle_argument() + "|";
     report += "global_order=" + second_global + "|";
     report += "list_of_strings=" + list_of_strings() + "|";
     report += "list_of_ints=" + list_of_ints() + "|";

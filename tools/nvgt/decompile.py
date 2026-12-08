@@ -2282,6 +2282,13 @@ class FuncDecompiler:
         #: `STOREOBJ`, or a `RefCpyV` handle-copy of it -- whose fold limit is
         #: one, because re-folding the call makes a second object (#20).
         self.object_binds: set[tuple[int, int]] = set()
+        #: Handle/object slots a `@&out` argument filled. The callee wrote a
+        #: value there, so a later unbound read is NOT null -- but the named
+        #: out-argument branch records no atom for the slot, so `_deref`'s
+        #: null fallback answered `null` where `_slot_atom` answered the
+        #: variable, and a handle copied straight out came back null (#32).
+        #: Consulted in `_deref`'s fallback and cleared by `FREE`.
+        self.out_filled: set[int] = set()
         #: {call text: bytecode position} for every IMPURE call the
         #: simulation rendered. `Atom("call", ...)` is the kind for any
         #: computed expression -- `!active`, `(count - 6)` -- so the atom
@@ -2591,6 +2598,17 @@ class FuncDecompiler:
             # whether the slot is named, while `_deref` answered `null` -- so
             # one condition said both. Two read paths with one of them
             # stricter is the recurring shape here.
+            # A handle a `@&out` argument filled holds what the callee wrote,
+            # so this read is the variable, not the null an unbound handle
+            # slot otherwise falls to below. The named out-argument branch
+            # records no atom for the slot, so `PshVPtr`/`_deref` answered
+            # `null` here while `CmpPtr`/`_slot_atom` answered the variable --
+            # two read paths, one stricter, which is the recurring shape in
+            # this file. `getattr` guards the bare FuncDecompilers that focused
+            # tests build without `__init__` (see `object_binds` in
+            # `_fold_limit`). #32.
+            if a.offset in getattr(self, "out_filled", ()):
+                return self.var_atom(a.offset)
             if (a.offset is not None
                     and self._written_inside_this_loop(a.offset)):
                 return self.var_atom(a.offset)
@@ -3725,6 +3743,9 @@ class FuncDecompiler:
             return
         if name == "FREE":
             off = _s16(ins.w_arg)
+            # The handle is dead once freed, so a later unbound read of this
+            # slot is null again -- drop it from the out-filled set (#32).
+            getattr(self, "out_filled", set()).discard(off)
             value = self.temps.pop(off, None)
             if value is not None and value.kind == "call" and off not in self.consumed_temps:
                 self._stmt(f"{value.text};")
@@ -5615,6 +5636,14 @@ class FuncDecompiler:
                             upgraded.is_object_handle = True
                             self.var_types[off] = upgraded
                     arg = self.var_atom(off)
+                    #: **The slot now HOLDS what the callee wrote.** For a
+                    #: handle or value-object out-parameter a later unbound
+                    #: read would otherwise fall to `_deref`'s null fallback
+                    #: and come back `null`; recording it here is what
+                    #: `_deref` consults. A scalar out-slot already resolves
+                    #: to the variable, so it is left out. #32.
+                    if dt.is_object_handle or dt.obj_type is not None:
+                        self.out_filled.add(off)
                     #: **A named slot needs ordering too.** It passes
                     #: straight through with no synthesised local, so
                     #: nothing recorded that the call writes it -- and
@@ -5882,7 +5911,25 @@ class FuncDecompiler:
                     self.value_reg = Atom("var", local, data_type=ret)
                     return
             calltxt = f"{tname}({', '.join(a.text for a in args)})"
-            self.value_reg = Atom("call", calltxt)
+            #: **A factory's object has an IDENTITY, so record the call
+            #: site** -- the one thing `STOREOBJ` and `_refcpy` read to cap
+            #: its fold at one (#20's `object_binds`). A registered type's
+            #: factory reaches `STOREOBJ` as `$beh3` here, not through the
+            #: script-class path `_record_call` guards, so without this the
+            #: object was re-made at each read:
+            #: `ecdh(curves(2)).generate_keys(); return ecdh(curves(2));`
+            #: generated the keys on an object it discarded and returned one
+            #: without them, so Manamon 2's key exchange failed on the first
+            #: request (#33). Deliberately NOT `_record_call`: that also
+            #: enters `invocations`, and a genuinely discarded factory would
+            #: then read as a lost call. The fold cap needs `call_sites`.
+            self.call_sites.setdefault(calltxt, self._pos())
+            #: **With its return type**, so that once the fold is capped and
+            #: the slot is promoted to a variable it can be declared -- the
+            #: other factory branches above already carry it, and this one's
+            #: omission was invisible only while the object was re-folded at
+            #: every read rather than named (#33).
+            self.value_reg = Atom("call", calltxt, data_type=ret)
             self.pending_value_call = calltxt
             self.pending_value_call_pos = self._pos()
             return
