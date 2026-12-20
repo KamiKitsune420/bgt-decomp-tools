@@ -49,3 +49,12 @@
 - [Embedded pack asterisk](general/embedded-pack-asterisk.md) — a script names an embedded pack "*"; recovery needs the pack written out, an #include naming it, and the script left saying "*"
 - [Recovered game keeps licensing](general/recovered-game-keeps-licensing.md) — the registration check recovers and runs, reading the same per-company/product store; registered stays registered
 - [Recovery brings the right files](general/recovery-brings-the-right-files.md) — copies plugin DLLs, library::load DLLs and the screen-reader clients on name-plus-evidence, not blindly
+- [Compiler is a GUI judge](general/compiler-is-a-gui-judge.md) — bgt.exe runs the script and reports through a GUI window read via UIA; a clean exit is not a clean compile; asking costs a modal dialog
+- [Which BGT compiled it](general/which-bgt-compiled-it.md) — BGT 1.0 has no default arguments, so a recovery cascades under it; detect the install, and repoint the shell verbs in HKCU
+- [Run as script is the developer path](general/run-as-script-is-developer-path.md) — get_SCRIPT_COMPILED() is false from source, so a game takes its dev path; a window title is liveness, not behaviour
+- [Engine documents and registers itself](general/engine-documents-and-registers-itself.md) — bgt.chm documents it, bgt.exe registers it (the authority); a game's own exe carries the strings, so bgt api --exe reads its build
+- [Engine primitives semantics](general/engine-primitives-semantics.md) — a signature is not semantics; probe it against bgt.exe — string_mid is 1-based, string_hash(s,2) is SHA-512, base64 decode skips junk
+- [Computer id bit for bit](general/computer-id-bit-for-bit.md) — four steps a guess gets wrong (little-endian SHA-1 words, VC++ rand, drive geometry not serial, an unused push); each stays valid base64
+- [Five formats a port must reproduce](general/five-formats-a-port-must-reproduce.md) — computer id, string_compress, serialize, string_encrypt, file_encrypt; a naive port silently cannot read its own data
+- [elias is a compiled-in binding](general/elias-is-compiled-in-binding.md) — not a plugin; its methods are registration strings and elias.dll is delay-loaded; a registration is not a use
+- [tonvgt: the NVGT compiler is a free check](general/tonvgt-nvgt-compiler-is-free-check.md) — NVGT's console compiler judges every conversion, so a conversion that compiles is a cheap check on the recovery itself
