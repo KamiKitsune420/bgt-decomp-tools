@@ -10,6 +10,7 @@
 - [Two places, one question](general/two-places-one-question.md) — the top recurring bug: one question answered in two code paths that drift; make it one function
 - [A resolver returning a placeholder isn't resolving](general/a-resolver-returning-a-placeholder-isnt-resolving.md) — a field that parses to EOF can be the wrong field; judge by semantic consistency, not by producing a value
 - [Keep repo free of game files](general/keep-repo-free-of-game-files.md) — ships only docs and Python tools; no game files or per-title findings; scratch goes outside the repo
+- [Ask before continuing](general/ask-before-continuing.md) — at a batch or checkpoint boundary, ask whether to keep going rather than announcing "continuing"
 - [Overlay chain](general/overlay-chain.md) — a BGT game is the runtime stub plus a PE overlay; pack-size field, AES-CBC, container header, LZ77, xproc10 trailer
 - [AES key generated not stored](general/aes-key-generated-not-stored.md) — key = SHA256(keygen(seed)), IV = key[:16], generated from seed 0x11; recover the seed by trial, never grep for a key
 - [Keygen add vs multiply](general/keygen-add-vs-multiply.md) — the keygen round is v*=3 on 2012+ engines and v+=3 on BGT 1.0 and 2011; one instruction, both variants searched
@@ -40,3 +41,11 @@
 - [Modelled opcodes, not no-ops](general/modelled-opcodes-not-noops.md) — REFCPY, STOREOBJ/LOADOBJ, CallPtr and ClrVPtr are statements; as no-ops they dropped real code
 - [Return and structure placement](general/return-and-structure-placement.md) — a return goes where a register load reaches RET through cleanup; a branch-over guards the fallthrough
 - [Passthrough is the measure](general/passthrough-is-the-measure.md) — an unmodelled opcode is emitted as a counted comment, never dropped; count both spellings of unhandled
+- [Split must not reorder](general/split-must-not-reorder.md) — a project is its files concatenated in include order; verify the split against the one-file render, since reordering changes init order
+- [Stock library substitution rules](general/stock-library-substitution-rules.md) — a run matching a shipped include is replaced by it only if types, every member, every signature and every body match
+- [Entry script must declare something](general/entry-script-must-declare-something.md) — BGT writes no exe for an empty script section; the entry inlines a prefix up to the first real declaration, not only includes
+- [Debug vs release names](general/debug-vs-release-names.md) — release (-C) strips file/local/param names and line numbers; debug (-c) keeps them; ten shipped titles here are debug
+- [Assets copying is default](general/assets-copying-is-default.md) — recover copies packs by default (a pack-less project plays nothing); names from module constants, filter is SFPv beside the exe
+- [Embedded pack asterisk](general/embedded-pack-asterisk.md) — a script names an embedded pack "*"; recovery needs the pack written out, an #include naming it, and the script left saying "*"
+- [Recovered game keeps licensing](general/recovered-game-keeps-licensing.md) — the registration check recovers and runs, reading the same per-company/product store; registered stays registered
+- [Recovery brings the right files](general/recovery-brings-the-right-files.md) — copies plugin DLLs, library::load DLLs and the screen-reader clients on name-plus-evidence, not blindly
