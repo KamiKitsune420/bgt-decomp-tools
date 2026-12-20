@@ -1,0 +1,13 @@
+- [Aidocks memory layout](general/aidocks-memory-layout.md) — save this project's memories in aidocks/general and aidocks/plans; LF, kebab names; full history in doc/bgt_internals.md
+- [Read the reader](general/read-the-reader.md) — read the format out of the binary's own asCReader/pack::create; never infer a layout from byte patterns
+- [Layers self-verify](general/layers-self-verify.md) — every stage is self-verifying (exact lengths, exact EOF, saturating operands); a wrong guess fails loudly
+- [Compiling is not meaning](general/compiling-is-not-meaning.md) — recompiling proves valid, not equivalent; audit, round-trip or drive it, because the worst bugs compile and lie
+- [Validate against external source](general/validate-against-external-source.md) — score against BGT's shipped library source and bgt oracle, not against output that looks plausible
+- [Cross-validate across titles](general/cross-validate-across-titles.md) — one runtime, many titles; a change that fixes one and breaks another is wrong; Crazy Party is the goto canary
+- [A metric can be confidently wrong](general/a-metric-can-be-confidently-wrong.md) — an optimised metric adopts wrong answers that improve it; read asBCInfo from the binary, not the score
+- [Check the instrument ran](general/check-the-instrument-ran.md) — a broken tool returns confident, plausible, wrong output; show a positive before trusting a negative
+- [One change at a time](general/one-change-at-a-time.md) — two changes in flight is one measurement of neither; freeze or stash a clean baseline
+- [Two places, one question](general/two-places-one-question.md) — the top recurring bug: one question answered in two code paths that drift; make it one function
+- [A resolver returning a placeholder isn't resolving](general/a-resolver-returning-a-placeholder-isnt-resolving.md) — a field that parses to EOF can be the wrong field; judge by semantic consistency, not by producing a value
+- [Keep repo free of game files](general/keep-repo-free-of-game-files.md) — ships only docs and Python tools; no game files or per-title findings; scratch goes outside the repo
+- [Encoded uint64 sign flag](general/encoded-uint64-sign-flag.md) — ReadEncodedUInt64's top bit is a sign flag, not a continuation bit; a wrong decoder desyncs only at the first value >= 64

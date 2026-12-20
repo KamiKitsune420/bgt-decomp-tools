@@ -1,3 +1,11 @@
+> Archived reference, formerly this project's CLAUDE.md. It was moved out of
+> auto-load on 2026-12-20 because it exceeded the context limit (about 974,000
+> characters). It is a frozen snapshot: the living, authoritative memories are
+> the single-topic notes in aidocks/general/, indexed by aidocks/MEMORY.md.
+> Update those, not this file. This file is kept whole as the convenient copy
+> of the deep detail and the per-title measurement tables; open it for the
+> depth behind a memory.
+
 # BGT & NVGT Games — Decompilation Toolkit
 
 General-purpose tooling for recovering code and assets from games built with **BGT
