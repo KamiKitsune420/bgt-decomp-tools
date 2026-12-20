@@ -10,4 +10,11 @@
 - [Two places, one question](general/two-places-one-question.md) — the top recurring bug: one question answered in two code paths that drift; make it one function
 - [A resolver returning a placeholder isn't resolving](general/a-resolver-returning-a-placeholder-isnt-resolving.md) — a field that parses to EOF can be the wrong field; judge by semantic consistency, not by producing a value
 - [Keep repo free of game files](general/keep-repo-free-of-game-files.md) — ships only docs and Python tools; no game files or per-title findings; scratch goes outside the repo
+- [Overlay chain](general/overlay-chain.md) — a BGT game is the runtime stub plus a PE overlay; pack-size field, AES-CBC, container header, LZ77, xproc10 trailer
+- [AES key generated not stored](general/aes-key-generated-not-stored.md) — key = SHA256(keygen(seed)), IV = key[:16], generated from seed 0x11; recover the seed by trial, never grep for a key
+- [Keygen add vs multiply](general/keygen-add-vs-multiply.md) — the keygen round is v*=3 on 2012+ engines and v+=3 on BGT 1.0 and 2011; one instruction, both variants searched
+- [Key derivation SHA-256 vs MD5](general/key-derivation-sha256-vs-md5.md) — stock hashes the key material with SHA-256; the 2010 beta used MD5 doubled and no edition field
+- [Container header licence mark](general/container-header-licence-mark.md) — the 32 hex chars are a licence code, not a checksum; header is variable-length, so compute it
+- [Early engines: no pack field, no compression](general/early-engines-no-packfield-no-compression.md) — 2010-2011 overlays open straight on ciphertext and the payload is the uncompressed module
+- [Engine version timeline](general/engine-version-timeline.md) — registration-name count dates a build; the serialized format broke three times between 2011 and 2014
 - [Encoded uint64 sign flag](general/encoded-uint64-sign-flag.md) — ReadEncodedUInt64's top bit is a sign flag, not a continuation bit; a wrong decoder desyncs only at the first value >= 64
