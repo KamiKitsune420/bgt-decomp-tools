@@ -33,3 +33,10 @@
 - [Negative table index](general/negative-table-index.md) — a table index above 32,767 is written negative; wrap v+0x10000, guarded so small-pool titles are untouched
 - [Rare opcode shares a code path](general/rare-opcode-shares-codepath.md) — a rare opcode in the same TranslateFunction branch as a well-evidenced one needs no evidence of its own
 - [UPX-packed runtime](general/upx-packed-runtime.md) — the overlay is untouched so the script unpacks, but reading asBCInfo needs the memory image rebuilt (upx.py)
+- [Lift call frame](general/lift-call-frame.md) — arguments are pushed last to first and the receiver last; pop the callee's declared arity from the top, residue sits underneath
+- [Registers, not stack](general/registers-not-stack.md) — the VM has value, object and reference registers; a register opcode has stackInc 0 and must not be modelled as a push
+- [stackInc checks the lift](general/stackinc-checks-the-lift.md) — stackInc is authoritative for fixed-shape opcodes; the end-to-end check is an empty stack at RET
+- [Comparisons are two-part](general/comparisons-are-two-part.md) — CMP writes the operands, the following jump supplies the operator; JLow* is a standalone bool test
+- [Modelled opcodes, not no-ops](general/modelled-opcodes-not-noops.md) — REFCPY, STOREOBJ/LOADOBJ, CallPtr and ClrVPtr are statements; as no-ops they dropped real code
+- [Return and structure placement](general/return-and-structure-placement.md) — a return goes where a register load reaches RET through cleanup; a branch-over guards the fallthrough
+- [Passthrough is the measure](general/passthrough-is-the-measure.md) — an unmodelled opcode is emitted as a counted comment, never dropped; count both spellings of unhandled
