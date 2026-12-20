@@ -17,4 +17,12 @@
 - [Container header licence mark](general/container-header-licence-mark.md) — the 32 hex chars are a licence code, not a checksum; header is variable-length, so compute it
 - [Early engines: no pack field, no compression](general/early-engines-no-packfield-no-compression.md) — 2010-2011 overlays open straight on ciphertext and the payload is the uncompressed module
 - [Engine version timeline](general/engine-version-timeline.md) — registration-name count dates a build; the serialized format broke three times between 2011 and 2014
+- [Two string dialects](general/two-string-dialects.md) — strings are tagged or len2; detect by trial parse, never by assumption
+- [Module integers big-endian](general/module-integers-big-endian.md) — fixed-width ints are big-endian because ReadData fills its destination backwards
 - [Encoded uint64 sign flag](general/encoded-uint64-sign-flag.md) — ReadEncodedUInt64's top bit is a sign flag, not a continuation bit; a wrong decoder desyncs only at the first value >= 64
+- [Dialects differ in record layout](general/dialects-differ-in-record-layout.md) — tagged is not len2 with different strings; the records differ (script-object flag, body trailer, object vars)
+- [Per-build reader fields](general/per-build-reader-fields.md) — some fields vary by build not dialect; trial each against the exact-EOF landing, held assumptions first
+- [Global pointer encoding per build](general/global-pointer-encoding-per-build.md) — a global operand is plain or 2n+tag; decide by whether literals arrive through STR (plain) or PGA (tagged)
+- [Registered name is per build](general/registered-name-is-per-build.md) — an engine construct can have two names across builds (string factory, delegate, list factory); grep the module to check
+- [usedObjectProps stores the name](general/usedobjectprops-stores-name.md) — it stores the property name in both dialects, not an index; a len2 back-ref reads as a plausible integer
+- [Early module format](general/early-module-format.md) — the 2010-2012 module is a separate format read by as_early.py, release-profiled; all five early titles recover end to end
