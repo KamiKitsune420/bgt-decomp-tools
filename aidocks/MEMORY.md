@@ -26,3 +26,10 @@
 - [Registered name is per build](general/registered-name-is-per-build.md) — an engine construct can have two names across builds (string factory, delegate, list factory); grep the module to check
 - [usedObjectProps stores the name](general/usedobjectprops-stores-name.md) — it stores the property name in both dialects, not an index; a len2 back-ref reads as a plausible integer
 - [Early module format](general/early-module-format.md) — the 2010-2012 module is a separate format read by as_early.py, release-profiled; all five early titles recover end to end
+- [asBCInfo read from binary](general/asbcinfo-read-from-binary.md) — recover asBCInfo[] from the exe; the opcode table matches across builds by number and name; agreement asserted per module
+- [Operand naming by saturation](general/operand-naming-by-saturation.md) — fix which table an operand indexes by range analysis; the right table saturates (max = size minus one)
+- [ALLOC operand is one-based](general/alloc-operand-one-based.md) — ALLOC's constructor index is one-based, 0 means no script constructor; FindFunction(arg1-1) under a non-zero guard
+- [Counts are instructions, not dwords](general/counts-are-instructions-not-dwords.md) — body length and jump offsets count instructions; reading dwords resolves most jumps to the wrong one
+- [Negative table index](general/negative-table-index.md) — a table index above 32,767 is written negative; wrap v+0x10000, guarded so small-pool titles are untouched
+- [Rare opcode shares a code path](general/rare-opcode-shares-codepath.md) — a rare opcode in the same TranslateFunction branch as a well-evidenced one needs no evidence of its own
+- [UPX-packed runtime](general/upx-packed-runtime.md) — the overlay is untouched so the script unpacks, but reading asBCInfo needs the memory image rebuilt (upx.py)
