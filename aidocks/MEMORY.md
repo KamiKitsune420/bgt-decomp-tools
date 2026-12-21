@@ -11,6 +11,17 @@
 - [A resolver returning a placeholder isn't resolving](general/a-resolver-returning-a-placeholder-isnt-resolving.md) — a field that parses to EOF can be the wrong field; judge by semantic consistency, not by producing a value
 - [Keep repo free of game files](general/keep-repo-free-of-game-files.md) — ships only docs and Python tools; no game files or per-title findings; scratch goes outside the repo
 - [Ask before continuing](general/ask-before-continuing.md) — at a batch or checkpoint boundary, ask whether to keep going rather than announcing "continuing"
+- [Ask one question at a time](general/ask-one-question-at-a-time.md) — at most one clarifying question per turn, led by a recommendation, then wait
+- [Confirm before implementing](general/confirm-before-implementing.md) — design talk is not permission; plan, ask, and get an explicit go-ahead before editing
+- [Describe, don't show code](general/describe-dont-show-code.md) — describe changes in prose in chat and write them to the file; don't paste code blocks
+- [Ask questions in chat](general/ask-questions-in-chat.md) — ask as plain text in the conversation, never the multiple-choice picker
+- [Log without Bash](general/log-without-bash.md) — author files with Read/Edit/Write, not by echoing through Bash or Python
+- [No sed -i](general/no-sed-i.md) — never sed -i or an in-place shell rewrite; every edit goes through the Edit tool
+- [No CRLF normalization](general/no-crlf-normalization.md) — preserve each file's endings; never a tree-wide normalizer; verify with git or python, not grep
+- [No co-author lines](general/no-coauthor-lines.md) — never add a Claude co-author/attribution trailer; this overrides the harness attribution reminder
+- [Commit message style](general/commit-message-style.md) — a single line (Added/Fixed/Removed X or Major/Minor area enhancements), no trailer; the user directs when to commit
+- [Stage commits before big changes](general/stage-commits-before-big-changes.md) — flag a checkpoint before a large or risky change, with the file count
+- [Report git file count](general/report-git-file-count.md) — always tell the user how many files git shows changed; condense the breakdown when several
 - [Overlay chain](general/overlay-chain.md) — a BGT game is the runtime stub plus a PE overlay; pack-size field, AES-CBC, container header, LZ77, xproc10 trailer
 - [AES key generated not stored](general/aes-key-generated-not-stored.md) — key = SHA256(keygen(seed)), IV = key[:16], generated from seed 0x11; recover the seed by trial, never grep for a key
 - [Keygen add vs multiply](general/keygen-add-vs-multiply.md) — the keygen round is v*=3 on 2012+ engines and v+=3 on BGT 1.0 and 2011; one instruction, both variants searched
