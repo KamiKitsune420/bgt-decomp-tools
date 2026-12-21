@@ -30,6 +30,7 @@
 - [Container header licence mark](general/container-header-licence-mark.md) — the 32 hex chars are a licence code, not a checksum; header is variable-length, so compute it
 - [Early engines: no pack field, no compression](general/early-engines-no-packfield-no-compression.md) — 2010-2011 overlays open straight on ciphertext and the payload is the uncompressed module
 - [Engine version timeline](general/engine-version-timeline.md) — registration-name count dates a build; the serialized format broke three times between 2011 and 2014
+- [AngelScript 2.25 and 2.26](general/angelscript-2.25-and-2.26.md) — the 2012-12 (2.25) and 2013-04 (2.26) builds open now, read from the library's published reader; 2.26.1 and 2.26.2 are one format
 - [Two string dialects](general/two-string-dialects.md) — strings are tagged or len2; detect by trial parse, never by assumption
 - [Module integers big-endian](general/module-integers-big-endian.md) — fixed-width ints are big-endian because ReadData fills its destination backwards
 - [Encoded uint64 sign flag](general/encoded-uint64-sign-flag.md) — ReadEncodedUInt64's top bit is a sign flag, not a continuation bit; a wrong decoder desyncs only at the first value >= 64
@@ -80,6 +81,6 @@
 - [OPEN: pushed-slot naming](general/pushed-slot-naming-open.md) — three play-reported defects are one question (a snapshot read across a change); two fold witnesses built and reverted
 - [OPEN: reduced-divisor cascade](general/reduced-divisor-cascade-open.md) — a time cascade divides by an already-reduced value; wants a bgt oracle shape before any fix
 - [OPEN: early lift unsupported](general/early-lift-unsupported.md) — bgt early recovers the 2010-2012 generation, but bgt lift / as_disasm do not fully support it (tokens, _beh_4_, factory owner)
-- [OPEN: early recovery defects](general/early-recovery-defects-open.md) — Palace Punch-up's string@ locals, Aliens attack's undeclared tmpN, Perilous Hearts' conversion errors
+- [OPEN: early recovery defects](general/early-recovery-defects-open.md) — Aliens attack's undeclared tmpN is still open; Palace Punch-up's string@ and the 2011-2012 copied-string shapes are fixed
 - [OPEN: no semantic check on edits](general/no-semantic-check-on-edits.md) — bgt asm proves the encoding, not that the edit makes sense; a stack-effect change or out-of-range CALL misbehaves
 - [OPEN: NVGT unverified packaging](general/nvgt-unverified-packaging.md) — an NVGT exe from a release without a verified profile is reported unsupported on purpose; a profile needs samples
