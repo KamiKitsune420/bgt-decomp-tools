@@ -12,8 +12,9 @@ game executable in one command.
 
 ## Where the knowledge lives
 
-This file is a map, and it is deliberately short. The detail is split in two,
-and this is the single biggest thing to know about the repo:
+This file is a map, and it is deliberately short: it must stay under 10,000
+characters, a hard cap. The detail is split in two, and this is the single
+biggest thing to know about the repo:
 
 - aidocks/MEMORY.md is the project memory: around 84 single-topic notes in
   aidocks/general/ covering how the formats work, the conventions, the traps,

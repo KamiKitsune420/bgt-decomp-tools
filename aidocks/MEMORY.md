@@ -1,4 +1,5 @@
 - [Aidocks memory layout](general/aidocks-memory-layout.md) — save this project's memories in aidocks/general and aidocks/plans; LF, kebab names; full history in doc/bgt_internals.md
+- [CLAUDE.md length cap](general/claudemd-length.md) — CLAUDE.md has a hard 10,000-character cap; keep it a bit under, detail goes in the memories and doc/
 - [Read the reader](general/read-the-reader.md) — read the format out of the binary's own asCReader/pack::create; never infer a layout from byte patterns
 - [Layers self-verify](general/layers-self-verify.md) — every stage is self-verifying (exact lengths, exact EOF, saturating operands); a wrong guess fails loudly
 - [Compiling is not meaning](general/compiling-is-not-meaning.md) — recompiling proves valid, not equivalent; audit, round-trip or drive it, because the worst bugs compile and lie
