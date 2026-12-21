@@ -58,3 +58,10 @@
 - [Five formats a port must reproduce](general/five-formats-a-port-must-reproduce.md) — computer id, string_compress, serialize, string_encrypt, file_encrypt; a naive port silently cannot read its own data
 - [elias is a compiled-in binding](general/elias-is-compiled-in-binding.md) — not a plugin; its methods are registration strings and elias.dll is delay-loaded; a registration is not a use
 - [tonvgt: the NVGT compiler is a free check](general/tonvgt-nvgt-compiler-is-free-check.md) — NVGT's console compiler judges every conversion, so a conversion that compiles is a cheap check on the recovery itself
+- [Installer read, not run](general/installer-read-not-run.md) — bgt installer reads an Inno Setup installer; the trap is Inno's exefilter rewriting call/jmp operands across the whole stream
+- [SFPv pack format](general/sfpv-pack-format.md) — a header plus entries each repeating SFPv; a walk lands exactly on the declared count, but a count-bounded footer is the game's, not an error
+- [SWCR tag, not IV](general/swcr-tag-not-iv.md) — the 16-byte tag is a key-verification tag, tag == AES-ECB(key, 16 zeros), so one AES block confirms a key
+- [Pack KDF](general/pack-kdf.md) — key = SHA256(KDF(password)); four silent traps: signed char, C truncating division, salt order (password between the two), NUL scrub
+- [Finding the pack password](general/finding-the-pack-password.md) — it is whatever set_sound_decryption_key got, often computed; read the call site, offer every candidate, let the tag decide
+- [Pack name is a computed constant](general/pack-name-is-a-computed-constant.md) — a pack is named by a string constant and keyed by a computed password, so neither is on disk; names read as records, not scanned
+- [Pack rebuild streams](general/pack-rebuild-streams.md) — rebuild streams a pack so a 372MB one fits and an encrypted entry needs no key; the footer is the game's business, not the engine's
