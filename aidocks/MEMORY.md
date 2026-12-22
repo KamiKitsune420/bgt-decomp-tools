@@ -23,6 +23,7 @@
 - [Commit message style](general/commit-message-style.md) — a single line (Added/Fixed/Removed X or Major/Minor area enhancements), no trailer; the user directs when to commit
 - [Stage commits before big changes](general/stage-commits-before-big-changes.md) — flag a checkpoint before a large or risky change, with the file count
 - [Report git file count](general/report-git-file-count.md) — always tell the user how many files git shows changed; condense the breakdown when several
+- [Fetch before commit and push](general/fetch-before-commit-and-push.md) — always git fetch before committing/pushing and when resuming, since collaborators push to main; integrate first if origin moved
 - [Plan section numbering](general/plan-section-numbering.md) — number plan sections to match the items they address, each with a status; split big ones into sub-sections 1a, 1b, 1c
 - [Review plan sections one at a time](general/review-plan-sections-one-at-a-time.md) — executing a committed plan, build one slice, report it, wait for the dev's review before the next; never dump a whole section or run ahead
 - [Recap plan sections in one message](general/recap-plan-sections-in-one-message.md) — recapping a settled plan, summarize every section in one message, a line or two each, no code; distinct from one-slice-per-message execution
