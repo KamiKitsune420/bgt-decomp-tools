@@ -1,6 +1,6 @@
 ---
 name: angelscript-2.38-reader-support
-description: Plan to extend the NVGT reader to AngelScript 2.38 (validated against nvgt 0.89.5beta); 2.40 parked as a moving target; the module writer is a separate later plan
+description: Plan to extend the NVGT reader to AngelScript 2.38 (validated against nvgt 0.89.5beta); the 2.40 reader and an NVGT writer are parked for much later in their own note
 metadata:
   type: project
 ---
@@ -15,11 +15,11 @@ Background and the version landscape: [[nvgt-supported-angelscript-version]].
 
 Scope, settled 2026-12-22:
 
-- Reader only. The NVGT half has no module writer for any version; a writer is a
-  SEPARATE future plan (it would cover 2.37 and 2.38 together), not part of this.
-- 2.40 is parked (section 7): the miniaudio NVGT updates constantly, so its
-  AngelScript is a moving target.
+- AngelScript 2.38 only, and the reader only.
 - Existing BGT 2.25-2.28 and NVGT 2.37 support is untouched; no NVGT rebuild.
+- Parked for much later, in [[parked-nvgt-2.40-reader-and-writer]]: the AngelScript
+  2.40 reader (the miniaudio NVGT is a moving target), and an NVGT module writer
+  (there is none for any version today).
 
 Execution order follows the section numbers, 1 through 6.
 
@@ -93,14 +93,3 @@ Execution order follows the section numbers, 1 through 6.
   then nvgt on PATH. So anyone with a findable NVGT engine gets the 2.38 tests
   automatically; with none they skip. Keeps the tree blob-free. Revisit only if
   automatic 2.38 coverage for engine-less clones becomes wanted.
-
-## 7. AngelScript 2.40 — STATUS: parked
-
-- Parked: the miniaudio NVGT updates constantly, so 2.40's format is a moving
-  target. Revisit only if it stabilizes. See [[nvgt-supported-angelscript-version]].
-
-## Related future work
-
-- NVGT module writer: a separate plan, to be drafted later; it would cover 2.37 and
-  2.38 together, since neither has a writer today. Only needed for patching compiled
-  modules in place, which ordinary source recovery does not require.
