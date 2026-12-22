@@ -1,4 +1,5 @@
 New File*.txt
+user/
 
 # Python
 __pycache__/
@@ -18,8 +19,9 @@ env/
 .coverage
 htmlcov/
 
-# Editors and OS
-.claude/settings.local.json
+# Editors and OS. .claude/ is Claude Code's whole session directory (local
+# settings, agent worktrees, caches); none of it belongs in the repo.
+.claude/
 .vscode/
 .idea/
 *.swp
@@ -44,9 +46,6 @@ scratch/
 # ...except the owned NVGT test fixtures, which are source, not game files.
 !tests/nvgt/fixtures/*.as
 tests/nvgt/fixtures/build/
-
-# Agent worktrees: a checkout of this repo inside itself, never content.
-.claude/worktrees/
 
 # Game folders: archives to work from and recovered projects to read. Kept
 # out by name as well as by extension, because a recovered project is mostly
