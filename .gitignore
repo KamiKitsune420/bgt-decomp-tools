@@ -19,6 +19,10 @@ env/
 .coverage
 htmlcov/
 
+# JVM / Ghidra crash dumps, left behind when the decompiler host dies
+hs_err_pid*.log
+replay_pid*.log
+
 # Editors and OS. .claude/ is Claude Code's whole session directory (local
 # settings, agent worktrees, caches); none of it belongs in the repo.
 .claude/
