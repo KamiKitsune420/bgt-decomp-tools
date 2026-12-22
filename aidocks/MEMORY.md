@@ -23,6 +23,7 @@
 - [Commit message style](general/commit-message-style.md) — a single line (Added/Fixed/Removed X or Major/Minor area enhancements), no trailer; the user directs when to commit
 - [Stage commits before big changes](general/stage-commits-before-big-changes.md) — flag a checkpoint before a large or risky change, with the file count
 - [Report git file count](general/report-git-file-count.md) — always tell the user how many files git shows changed; condense the breakdown when several
+- [Plan section numbering](general/plan-section-numbering.md) — number plan sections to match the items they address, each with a status; split big ones into sub-sections 1a, 1b, 1c
 - [Overlay chain](general/overlay-chain.md) — a BGT game is the runtime stub plus a PE overlay; pack-size field, AES-CBC, container header, LZ77, xproc10 trailer
 - [AES key generated not stored](general/aes-key-generated-not-stored.md) — key = SHA256(keygen(seed)), IV = key[:16], generated from seed 0x11; recover the seed by trial, never grep for a key
 - [Keygen add vs multiply](general/keygen-add-vs-multiply.md) — the keygen round is v*=3 on 2012+ engines and v+=3 on BGT 1.0 and 2011; one instruction, both variants searched
@@ -84,3 +85,5 @@
 - [OPEN: early recovery defects](general/early-recovery-defects-open.md) — Aliens attack's undeclared tmpN is still open; Palace Punch-up's string@ and the 2011-2012 copied-string shapes are fixed
 - [OPEN: no semantic check on edits](general/no-semantic-check-on-edits.md) — bgt asm proves the encoding, not that the edit makes sense; a stack-effect change or out-of-range CALL misbehaves
 - [OPEN: NVGT unverified packaging](general/nvgt-unverified-packaging.md) — an NVGT exe from a release without a verified profile is reported unsupported on purpose; a profile needs samples
+- [NVGT supported AngelScript version](general/nvgt-supported-angelscript-version.md) — the nvgt half targets 2.37-era (0.90.0-dev); the Modern 2.40 WIP engine is rejected, and the round-trip tests auto-find an nvgt.exe so a too-new one fails rather than skips
+- [Repo housekeeping and CI](plans/repo-housekeeping-and-ci.md) — plan for the five evaluation findings: crash-dump removal, README doc/ links, CI, the elias folder, a test baseline
