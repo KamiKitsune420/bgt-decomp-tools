@@ -87,3 +87,4 @@
 - [OPEN: NVGT unverified packaging](general/nvgt-unverified-packaging.md) — an NVGT exe from a release without a verified profile is reported unsupported on purpose; a profile needs samples
 - [NVGT supported AngelScript version](general/nvgt-supported-angelscript-version.md) — the nvgt half targets 2.37-era (0.90.0-dev); the Modern 2.40 WIP engine is rejected, and the round-trip tests auto-find an nvgt.exe so a too-new one fails rather than skips
 - [Repo housekeeping and CI](plans/repo-housekeeping-and-ci.md) — plan for the five evaluation findings: crash-dump removal, README doc/ links, CI, the elias folder, a test baseline
+- [AngelScript 2.38 reader support](plans/angelscript-2.38-reader-support.md) — plan to extend the nvgt reader to 2.38, validated against 0.89.5beta; 2.40 parked, writer is a separate later plan
