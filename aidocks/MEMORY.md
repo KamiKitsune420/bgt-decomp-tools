@@ -25,6 +25,7 @@
 - [Report git file count](general/report-git-file-count.md) — always tell the user how many files git shows changed; condense the breakdown when several
 - [Plan section numbering](general/plan-section-numbering.md) — number plan sections to match the items they address, each with a status; split big ones into sub-sections 1a, 1b, 1c
 - [Review plan sections one at a time](general/review-plan-sections-one-at-a-time.md) — executing a committed plan, build one slice, report it, wait for the dev's review before the next; never dump a whole section or run ahead
+- [Recap plan sections in one message](general/recap-plan-sections-in-one-message.md) — recapping a settled plan, summarize every section in one message, a line or two each, no code; distinct from one-slice-per-message execution
 - [Overlay chain](general/overlay-chain.md) — a BGT game is the runtime stub plus a PE overlay; pack-size field, AES-CBC, container header, LZ77, xproc10 trailer
 - [AES key generated not stored](general/aes-key-generated-not-stored.md) — key = SHA256(keygen(seed)), IV = key[:16], generated from seed 0x11; recover the seed by trial, never grep for a key
 - [Keygen add vs multiply](general/keygen-add-vs-multiply.md) — the keygen round is v*=3 on 2012+ engines and v+=3 on BGT 1.0 and 2011; one instruction, both variants searched
