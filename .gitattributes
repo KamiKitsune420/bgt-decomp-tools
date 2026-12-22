@@ -9,3 +9,5 @@ extra/nvgt/*.cpp text eol=lf
 extra/nvgt/*.bat text eol=crlf
 # The aidocks memory folder is authored and kept LF by convention.
 aidocks/** text eol=lf
+# The other/ git helper scripts are authored LF; keep them LF in every working copy.
+other/** text eol=lf
