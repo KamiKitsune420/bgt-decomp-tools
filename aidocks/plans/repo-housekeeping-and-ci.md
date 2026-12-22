@@ -1,13 +1,14 @@
 ---
 name: repo-housekeeping-and-ci
-description: Plan for the five repo-evaluation findings — crash-dump removal, README doc links, CI, the elias folder, and a test baseline; sections numbered to match the findings
+description: COMPLETE — plan for the five repo-evaluation findings — crash-dump removal, README doc links, CI, the elias folder, and a test baseline; sections numbered to match the findings
 metadata:
   type: project
 ---
 
 # Repo housekeeping and CI
 
-Opened 2026-12-21, in progress. Sections are numbered to match the five
+Opened 2026-12-21, COMPLETE 2026-12-21 (sections 1, 2, 4 done; 3 declined; 5
+done). Sections are numbered to match the five
 evaluation findings, each with a status. None of these touch recovery
 correctness, so the Crazy Party residual-goto canary is not implicated; the test
 suite is the verification that matters. See [[one-change-at-a-time]] and
@@ -17,19 +18,19 @@ Execution order is not the section order: do 5 first (baseline), then 1 and 2
 (safe housekeeping), then 3 and 4 (each needs a decision). Sections 3 and 4 are
 independent of each other.
 
-## 1. Crash dump — STATUS: built 2026-12-21, awaiting commit
+## 1. Crash dump — STATUS: done 2026-12-21 (commit 3e99bdc, pushed)
 
 - Delete `hs_err_pid23312.log`; add `hs_err_pid*.log` and `replay_pid*.log` to
   `.gitignore` so neither variant returns.
 - One commit, no Python touched. Risk: near zero.
 
-## 2. README doc links — STATUS: built 2026-12-21, awaiting commit
+## 2. README doc links — STATUS: done 2026-12-21 (commit 64f58c1, pushed)
 
 - Change `docs/` to `doc/` in the three places: the two inline links near lines
   232 and 358, and the Files block near line 387, so they resolve on GitHub.
 - One commit. Pairs naturally with section 1 in one small PR. Risk: near zero.
 
-## 3. Continuous integration — STATUS: pending, DECISION NEEDED
+## 3. Continuous integration — STATUS: declined 2026-12-21 — the dev prefers manual testing over a CI workflow
 
 ### 3a. Decision: runner and Python versions
 
@@ -51,7 +52,7 @@ independent of each other.
   [[nvgt-supported-angelscript-version]]. First run may be red if it exposes a
   local-only pass; triaging that is the point. See [[check-the-instrument-ran]].
 
-## 4. The elias folder — STATUS: pending, DECISION NEEDED
+## 4. The elias folder — STATUS: done 2026-12-21 (relocated tools/elias/ to extra/elias/, commit 6197b05, pushed)
 
 ### 4a. Decision: what `tools/elias/` is for
 
@@ -81,7 +82,7 @@ independent of each other.
 
 ## Decisions needed
 
-1. Section 3 (CI): add it or not; if yes, windows-latest (recommended) or
-   ubuntu-with-skips, and which Python versions.
-2. Section 4 (elias): what `tools/elias/` is for, and whether to leave, relocate
-   to `extra/`, or package it.
+1. Section 3 (CI): resolved 2026-12-21 — declined; manual testing instead of CI.
+2. Section 4 (elias): resolved 2026-12-21 — it is a research harness (render.cs
+   drives the game's elias.dll, predecode.py decodes stems), not library code, so
+   relocated to `extra/elias/`. Done (commit 6197b05, pushed).
