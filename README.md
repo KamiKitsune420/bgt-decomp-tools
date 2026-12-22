@@ -229,7 +229,7 @@ verified**. Official NVGT releases get freshly generated encryption parameters
 per build, so an executable from a release without a verified profile fails
 with a clear error rather than producing a guessed project. Bytecode you
 already have (for example exported from your own scripts) is decompiled
-regardless of which build made it. See [docs/nvgt.md](docs/nvgt.md).
+regardless of which build made it. See [doc/nvgt.md](doc/nvgt.md).
 
 NVGT's asset packs are a different format from BGT's, and `bgt nvgt pack`
 handles them. It reads plain and encrypted packs, including packs embedded in
@@ -355,7 +355,7 @@ differently. Run `bgt identify`; it may be an NVGT game.
 
 **"Cannot identify NVGT payload size/profile"** / **"Unsupported or corrupt
 NVGT payload"**: the executable was built by an NVGT release whose packaging
-profile has not been verified. See [docs/nvgt.md](docs/nvgt.md).
+profile has not been verified. See [doc/nvgt.md](doc/nvgt.md).
 
 **`bgt lift` says "no function bodies were recovered"**: the module parsed but
 its function records did not. It will tell you the dialect and where it stopped.
@@ -384,7 +384,7 @@ tools/nvgt/    the NVGT toolkit (bgtdecomp.nvgt)
 tests/         python -m pytest tests/ -q      (no game files needed)
 tests/nvgt/    NVGT tests; optional fixtures enabled by env vars (see its README)
 extra/nvgt/    the optional C++ bytecode-dump host used by NVGT round-trip tests
-docs/          ghidra_workflow.md, nvgt.md
+doc/           ghidra_workflow.md, nvgt.md
 CLAUDE.md      both formats in detail, and why each part is believed
 ```
 
