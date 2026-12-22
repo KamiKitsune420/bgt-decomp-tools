@@ -413,8 +413,9 @@ like the rest of the project.
 
 ## Credits
 
-- **KamiKitsune420 (Adel Spence)** -- author and maintainer.
-- **Kalahami** -- contributor.
+- **KamiKitsune420 (Adel Spence)** -- repository author and maintainer.
+- **Tsatria03 (Tony Satriano)** -- repository collaborater.
+- **Kalahami** -- repository collaborater.
 
 The NVGT recovery half is adapted from beyond sight tech's
 `nvgt-source-recovery`; see [NOTICE.md](NOTICE.md).
