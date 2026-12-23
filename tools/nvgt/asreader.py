@@ -419,13 +419,82 @@ class _Stream:
 
 
 # ---------------------------------------------------------------------------
+# Bytecode profiles
+# ---------------------------------------------------------------------------
+#
+# The serialized format varies between engine builds. Rather than a single
+# legacy-or-current switch, each independent difference is its own toggle, so a
+# build that needs a MIX of the two (for example 64-bit field widths with
+# legacy-style token numbering) is expressible as its own profile instead of
+# forcing a new branch at every site. The two profiles below reproduce exactly
+# what the single `legacy` boolean used to select.
+
+@dataclass(frozen=True)
+class BytecodeProfile:
+    """An independent set of format toggles for one engine build's module
+    serialization. Each field is read by exactly one place in the reader."""
+    name: str
+    #: type-info flags are a 64-bit value (True) or a 32-bit big-endian one.
+    wide_type_flags: bool
+    #: datatype tokens were renumbered (>=36, >=64 shifts) in read_token.
+    legacy_token_numbers: bool
+    #: an enum stores its underlying type token (True) or is assumed int.
+    enum_underlying_stored: bool
+    #: a try/catch block stores its stackSize (True) or implies zero.
+    trycatch_has_stacksize: bool
+    #: the global-function flags byte is always present (True) or only for
+    #: object methods and get_/set_ accessors.
+    global_func_flags_always: bool
+    #: apply the ALLOC/CALLSYS/CallPtr opcode shape and CallPtr arg quirks.
+    legacy_opcode_shapes: bool
+
+
+PROFILE_CURRENT = BytecodeProfile(
+    name="current_64bit_flags",
+    wide_type_flags=True,
+    legacy_token_numbers=False,
+    enum_underlying_stored=True,
+    trycatch_has_stacksize=True,
+    global_func_flags_always=True,
+    legacy_opcode_shapes=False,
+)
+
+PROFILE_LEGACY = BytecodeProfile(
+    name="legacy_32bit_flags",
+    wide_type_flags=False,
+    legacy_token_numbers=True,
+    enum_underlying_stored=False,
+    trycatch_has_stacksize=False,
+    global_func_flags_always=False,
+    legacy_opcode_shapes=True,
+)
+
+#: Trial order used by read_module: the exact-EOF landing selects the profile.
+PROFILES = (PROFILE_CURRENT, PROFILE_LEGACY)
+
+
+# ---------------------------------------------------------------------------
 # Reader
 # ---------------------------------------------------------------------------
 
 class _Reader:
-    def __init__(self, data: bytes, legacy=False):
+    def __init__(self, data: bytes, legacy=False,
+                 profile: Optional[BytecodeProfile] = None):
         self.s = _Stream(data)
+        # `legacy` still selects between the two canonical profiles for existing
+        # callers; `profile` lets a caller pass any toggle set directly, which
+        # is how a build needing a mix the two canonical profiles cannot express
+        # gets read.
+        if profile is None:
+            profile = PROFILE_LEGACY if legacy else PROFILE_CURRENT
+        self.profile = profile
         self.legacy = legacy
+        self.wide_type_flags = profile.wide_type_flags
+        self.legacy_token_numbers = profile.legacy_token_numbers
+        self.enum_underlying_stored = profile.enum_underlying_stored
+        self.trycatch_has_stacksize = profile.trycatch_has_stacksize
+        self.global_func_flags_always = profile.global_func_flags_always
+        self.legacy_opcode_shapes = profile.legacy_opcode_shapes
         self.module = Module()
         self.error: Optional[str] = None
 
@@ -433,7 +502,7 @@ class _Reader:
 
     def read_token(self):
         token = self.s.encoded_uint()
-        return token + int(token >= 36) + int(token >= 64) if self.legacy else token
+        return token + int(token >= 36) + int(token >= 64) if self.legacy_token_numbers else token
 
     def read_string(self) -> str:
         """asCReader::ReadString: even length = literal, odd = back-reference.
@@ -685,7 +754,7 @@ class _Reader:
     def _read_type_declaration(self, ti: TypeInfo, phase: int) -> None:
         if phase == 1:
             ti.name = self.read_string()
-            ti.flags = int.from_bytes(self.s.read(4), "big") if self.legacy else self.s.u64()
+            ti.flags = self.s.u64() if self.wide_type_flags else int.from_bytes(self.s.read(4), "big")
             ti.size = self.s.sanity(self.s.encoded_uint(), 1_000_000)
             ti.namespace_ = self.read_string()
             ti.is_shared = bool(ti.flags & (1 << 22))   # asOBJ_SHARED
@@ -702,7 +771,7 @@ class _Reader:
             if ti.is_external:
                 return
             if ti.kind == "enum":
-                tok = TT_INT if self.legacy else self.s.encoded_uint()
+                tok = self.s.encoded_uint() if self.enum_underlying_stored else TT_INT
                 ti.enum_underlying = PRIMITIVE_NAMES.get(tok, f"tok{tok}")
                 count = self.s.sanity(self.s.encoded_uint(), 1_000_000)
                 size = {  # bytes per value by underlying type
@@ -800,7 +869,7 @@ class _Reader:
                     for _ in range(length):
                         try_pos = self.s.sanity(self.s.encoded_uint(), 1_000_000)
                         catch_pos = self.s.sanity(self.s.encoded_uint(), 1_000_000)
-                        stack = 0 if self.legacy else self.s.sanity(self.s.encoded_uint(), 100_000)
+                        stack = self.s.sanity(self.s.encoded_uint(), 100_000) if self.trycatch_has_stacksize else 0
                         f.try_catch_info.append((try_pos, catch_pos, stack))
                 if self.module.debug_info:
                     length = self.s.sanity(self.s.encoded_uint(), 1_000_000)
@@ -865,7 +934,7 @@ class _Reader:
             for i in range(count):
                 f.default_args[len(f.param_types) - 1 - i] = self.read_string()
         f.object_type = self.read_type_info()
-        flags = self.s.u8() if not self.legacy or f.object_type or f.name.startswith(("get_", "set_")) else 0
+        flags = self.s.u8() if self.global_func_flags_always or f.object_type or f.name.startswith(("get_", "set_")) else 0
         f.flags_byte = flags
         if f.object_type is None:
             if f.func_type == 4:
@@ -907,11 +976,11 @@ class _Reader:
             if op not in OPCODES:
                 raise ReaderError(f"unknown opcode {op} at dword {pos}")
             name, bc_type, size, _stack = OPCODES[op]
-            if self.legacy and name == "ALLOC":
+            if self.legacy_opcode_shapes and name == "ALLOC":
                 bc_type, size = "asBCTYPE_QW_DW_ARG", 4
-            elif self.legacy and name == "CALLSYS":
+            elif self.legacy_opcode_shapes and name == "CALLSYS":
                 bc_type, size = "asBCTYPE_DW_ARG", 2
-            elif self.legacy and name == "CallPtr":
+            elif self.legacy_opcode_shapes and name == "CallPtr":
                 bc_type, size = "asBCTYPE_rW_ARG", 1
             ins = Instr(pos=pos, op=op, name=name, bc_type=bc_type, size=size)
             t = bc_type
@@ -958,7 +1027,7 @@ class _Reader:
             else:
                 raise ReaderError(f"unhandled bc type {t} for opcode {name}")
             f.bytecode.append(ins)
-            if self.legacy and name == "CallPtr":
+            if self.legacy_opcode_shapes and name == "CallPtr":
                 ins.w_arg2, ins.w_arg = ins.w_arg, 0
             pos += size
 
@@ -1222,13 +1291,13 @@ def unwrap_bytecode(data: bytes) -> bytes:
 def read_module(data: bytes) -> Module:
     """Parse a raw (decompressed, decrypted) AngelScript module stream."""
     errors = []
-    for legacy in (False, True):
-        reader = _Reader(data, legacy=legacy)
+    for profile in PROFILES:
+        reader = _Reader(data, profile=profile)
         try:
             module = reader.read()
             if reader.s.pos != len(data):
                 raise ReaderError(f"Unconsumed bytecode at {reader.s.pos} of {len(data)}")
-            module.bytecode_profile = "legacy_32bit_flags" if legacy else "current_64bit_flags"
+            module.bytecode_profile = profile.name
             return module
         except (ReaderError, IndexError, struct.error) as error:
             errors.append(str(error))
