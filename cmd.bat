@@ -1,1 +1,1 @@
-cmd.exe
+cmd.exe /k
