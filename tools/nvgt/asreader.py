@@ -1,8 +1,15 @@
 """Reader for AngelScript's serialized module bytecode (asCReader port).
 
-Implements the exact on-disk format written by asCWriter / consumed by
-asCReader (sdk/angelscript/source/as_restore.cpp) at the pinned commit
-NVGT builds against (anjo76/angelscript 3fc00a6).
+Implements the on-disk format written by asCWriter / consumed by asCReader
+(sdk/angelscript/source/as_restore.cpp). The format varies between engine
+builds, so the reader carries named bytecode profiles (see BytecodeProfile) and
+picks one per module by the exact-EOF landing:
+
+  - current_64bit_flags: a 2.39-era build (anjo76/angelscript 3fc00a6, the
+    reader's reference for the modern format);
+  - as238_64bit_flags: NVGT 0.89.5beta, AngelScript 2.38.0 WIP (codecat/
+    angelscript-mirror 270b98a3, equal to anjo76/angelscript 371fff1d);
+  - legacy_32bit_flags: an older 32-bit-flags build.
 
 The reader is deliberately forgiving: everything is kept as plain data so
 the disassembler and decompiler can inspect the module without a live
@@ -469,8 +476,28 @@ PROFILE_LEGACY = BytecodeProfile(
     legacy_opcode_shapes=True,
 )
 
+# NVGT 0.89.5beta serializes with AngelScript 2.38.0 WIP (codecat/angelscript-
+# mirror 270b98a3, equal to anjo76/angelscript 371fff1d). Derived field by field
+# from that commit's as_restore.cpp: it is a 64-bit build (64-bit type flags,
+# like current) but every other serialization decision predates 2.39's changes,
+# so it is legacy-style in token numbering, enum encoding, try/catch shape, the
+# global-function flags byte, and the three opcodes (CALLSYS/ALLOC/CallPtr) that
+# 2.39 later grew an argCount word. That 64-bit-flags-with-legacy-everything-else
+# mix is what the old single legacy/current switch could not express.
+PROFILE_AS238 = BytecodeProfile(
+    name="as238_64bit_flags",
+    wide_type_flags=True,
+    legacy_token_numbers=True,
+    enum_underlying_stored=False,
+    trycatch_has_stacksize=False,
+    global_func_flags_always=False,
+    legacy_opcode_shapes=True,
+)
+
 #: Trial order used by read_module: the exact-EOF landing selects the profile.
-PROFILES = (PROFILE_CURRENT, PROFILE_LEGACY)
+#: Current (2.39+) first, then 2.38, then the oldest legacy; a module matches
+#: at most one because the others desync before the end of stream.
+PROFILES = (PROFILE_CURRENT, PROFILE_AS238, PROFILE_LEGACY)
 
 
 # ---------------------------------------------------------------------------
