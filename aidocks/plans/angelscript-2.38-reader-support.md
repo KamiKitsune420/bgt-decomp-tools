@@ -7,7 +7,7 @@ metadata:
 
 # AngelScript 2.38 (NVGT 0.89.5beta) reader support
 
-Opened 2026-12-23, planned (not started). Add a reader profile for the module
+Opened 2026-12-23, COMPLETE 2026-12-23 (sections 1-6; 7 parked). Add a reader profile for the module
 format that NVGT 0.89.5beta (a 64-bit build reporting AngelScript 2.38.0 WIP)
 writes, so games built with it decompile. Approach: Option 1, rigorous
 transcription, read the exact serializer and copy it, rather than infer.
@@ -37,7 +37,7 @@ Scope: reader only; target 0.89.5beta; 2.40 reader and an NVGT writer parked
 ([[parked-nvgt-2.40-reader-and-writer]]). Execution order is the section order, 1
 through 6.
 
-## 1. Decompose the profile into independent toggles — STATUS: planned
+## 1. Decompose the profile into independent toggles — STATUS: done (529f515)
 
 - Split the single legacy/current switch into independent format toggles (flag
   width, token numbering, the global-function flags byte, try/catch shape, opcode
@@ -48,7 +48,7 @@ through 6.
   No format change; the existing current and legacy profiles must read exactly as
   before.
 
-## 2. Pin 0.89.5beta's exact AngelScript source — STATUS: planned
+## 2. Pin 0.89.5beta's exact AngelScript source — STATUS: done
 
 - Resolve the precise AngelScript revision 0.89.5beta was built from, via
   Legacy-NVGT's vcpkg pin, cross-referenced against Modern-Nvgt's full mainline
@@ -61,20 +61,20 @@ through 6.
   as_restore.cpp at nearby clone commits until one fits exactly (a byte-exact
   match is itself proof of the right revision).
 
-## 3. Map 0.89.5beta's serialization to toggles — STATUS: planned
+## 3. Map 0.89.5beta's serialization to toggles — STATUS: done
 
 - Read that exact as_restore.cpp field by field against the reader's current
   implementation, and derive the exact toggle combination 0.89.5beta needs.
 - Output: an evidence-based profile definition (which toggle each format decision
   takes), transcription not guessing.
 
-## 4. Implement the 0.89.5beta profile — STATUS: planned
+## 4. Implement the 0.89.5beta profile — STATUS: done
 
 - Add the profile as a toggle combination, never editing the working current or
   legacy paths, and wire it into read_module's trial order, named in the existing
   bytecode_profile style; the exact-EOF landing selects it.
 
-## 5. Validate against the 0.89.5beta oracle — STATUS: planned
+## 5. Validate against the 0.89.5beta oracle — STATUS: done
 
 - All with NVGT_COMPILER pointed at 0.89.5beta (under user/engines).
 
@@ -90,7 +90,7 @@ through 6.
   recompile, run, compare), then bgt nvgt libcheck for breadth; expect a few
   includes unscored under 0.89.5beta.
 
-## 6. Regression guard — STATUS: planned
+## 6. Regression guard — STATUS: done
 
 - Confirm the toggle refactor (section 1) and the new profile do not regress the
   existing current or legacy support, and the whole suite stays green with no
@@ -106,3 +106,27 @@ through 6.
    toggle decomposition (section 1) as a standalone committed step first.
 2. Source pinning: vcpkg pin from Legacy-NVGT, cross-referenced with Modern-Nvgt's
    full history, byte-match fallback allowed.
+
+## Results 2026-12-23
+
+- Pin resolved: codecat/angelscript-mirror 270b98a3 == anjo76/angelscript
+  371fff1d, 23800 "2.38.0 WIP", blob-verified (no byte-match fallback needed).
+  Recorded in [[angelscript-238-build-pin]].
+- The reader's single legacy/current switch became six toggles (529f515). The
+  2.38 mix, from reading the pinned as_restore.cpp field by field, is: 64-bit
+  type flags (wide_type_flags True, like current) with everything else
+  legacy-style — legacy token numbering, no enum underlying-type token, no
+  try/catch stackSize, no global-function flags byte, pre-argCount
+  CALLSYS/ALLOC/CallPtr. That is PROFILE_AS238, "as238_64bit_flags".
+- Also corrected: the reader's current profile tracks 3fc00a6 = 2.39.0 WIP, not
+  2.37 as earlier notes said; docstring and [[nvgt-supported-angelscript-version]]
+  updated.
+- Validation (NVGT_COMPILER = user/engines/nvgt0.89.5beta): a representative
+  class+try/catch module decodes structurally correct under as238; all
+  behavioural round-trips pass; bgt nvgt libcheck 56/60 with 0 decompiler errors
+  and 0 unhandled opcodes. Suite green with no engine (1200 passed) and with the
+  engine (1229 passed, 3 xfailed). Guarded by tests/nvgt/test_as238.py.
+- Follow-up, OUT of scope here: libcheck's two recompile failures (sound_pool,
+  stat_set) are decompiler signature-RENDERING issues, not reader failures
+  (0 reader errors). Left for a separate look; could not compare against another
+  engine locally.
