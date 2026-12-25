@@ -23,6 +23,8 @@
 - [Commit message style](general/commit-message-style.md) — a single line (Added/Fixed/Removed X or Major/Minor area enhancements), no trailer; the user directs when to commit
 - [Stage commits before big changes](general/stage-commits-before-big-changes.md) — flag a checkpoint before a large or risky change, with the file count
 - [Report git file count](general/report-git-file-count.md) — always tell the user how many files git shows changed; condense the breakdown when several
+- [Record test-suite results](general/record-test-suite-results.md) — after every pytest run, log its pass/skip/xfail/fail counts with date and engine situation in the running log
+- [Test-suite results log](general/test-suite-results.md) — rolling record of pytest outcomes, newest first; counts vary with whether an nvgt engine is auto-found
 - [Fetch before commit and push](general/fetch-before-commit-and-push.md) — always git fetch before committing/pushing and when resuming, since collaborators push to main; integrate first if origin moved
 - [Ask before pushing](general/ask-before-pushing.md) — always ask the dev before any push, and especially any force-push by any means; never push unprompted
 - [Plan section numbering](general/plan-section-numbering.md) — number plan sections to match the items they address, each with a status; split big ones into sub-sections 1a, 1b, 1c
