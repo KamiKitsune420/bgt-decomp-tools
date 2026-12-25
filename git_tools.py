@@ -15,7 +15,7 @@ def _find_repo_dir():
     return SCRIPT_DIR
 REPO_DIR = _find_repo_dir()
 
-TITLE = "bgtdecomp Git Tools"
+TITLE = "Repository Git Tools"
 
 def ask(prompt, enter_yes=False):
     # With enter_yes, a bare Enter counts as Y, and the prompt says so in words, since a screen reader doesn't voice capitals.
