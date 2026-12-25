@@ -901,11 +901,20 @@ def float_literal(bits: int, width: int) -> Optional[str]:
     the float's -- so read as integers they print as 4625196817309499392 and
     -1082130432. The shortest text that round-trips to the same bits is used,
     so nothing is rounded. None for NaN and infinities, which have no literal.
+
+    Also None for a subnormal reading (smaller in magnitude than the type's
+    least normal value): those bits are almost always a small integer that the
+    inference mislabelled a float, and the integer `9125` reads back as the
+    denormal double `4.5083e-320`. Returning None keeps the caller's integer
+    rendering, which is right for the integer and close to harmless for a real
+    denormal constant (vanishingly rare in a game, and only then mis-rendered).
     """
     if width == 4:
         raw = struct.pack("<I", bits & 0xFFFFFFFF)
         v = struct.unpack("<f", raw)[0]
         if v != v or v in (float("inf"), float("-inf")):
+            return None
+        if 0.0 < abs(v) < 1.1754943508222875e-38:   # least normal float
             return None
         for p in range(1, 10):
             s = "%.*g" % (p, v)
@@ -914,6 +923,8 @@ def float_literal(bits: int, width: int) -> Optional[str]:
     else:
         v = struct.unpack("<d", struct.pack("<Q", bits & 0xFFFFFFFFFFFFFFFF))[0]
         if v != v or v in (float("inf"), float("-inf")):
+            return None
+        if 0.0 < abs(v) < 2.2250738585072014e-308:   # least normal double
             return None
         s = repr(v)
     # Same digits, written out in full unless the magnitude makes that silly:

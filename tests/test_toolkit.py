@@ -1920,6 +1920,22 @@ def test_float_literal_is_the_shortest_exact_text():
     assert as_disasm.float_literal(0x7F800000, 4) is None           # inf: no literal
 
 
+def test_a_small_integer_is_not_rendered_as_a_denormal_float():
+    """The bits of `9125` read back as the subnormal double 4.5083e-320. A
+    reading below the type's least normal value is almost always an integer
+    the inference mislabelled, so float_literal declines it and the caller
+    keeps the integer.  (github issue 35, Survive the Wild's `lastmod ^ 9125`.)"""
+    for n in (9121, 9123, 9125, 9127, 91874):
+        assert as_disasm.float_literal(n, 8) is None
+        assert as_disasm.float_literal(n, 4) is None
+    # genuine normal constants are still rendered
+    d = lambda x: struct.unpack("<Q", struct.pack("<d", x))[0]
+    f = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]
+    assert as_disasm.float_literal(d(1e-300), 8) == "1.0e-300"
+    assert as_disasm.float_literal(f(1e-30), 4) == "1.0e-30f"
+    assert as_disasm.float_literal(0, 8) == "0.0"                   # +0.0 is not subnormal
+
+
 def _ins(index, name, *vals):
     return {"index": index, "name": name, "args": [{"value": v} for v in vals]}
 
