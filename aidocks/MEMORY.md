@@ -86,6 +86,7 @@
 - [Finding the pack password](general/finding-the-pack-password.md) — it is whatever set_sound_decryption_key got, often computed; read the call site, offer every candidate, let the tag decide
 - [Pack name is a computed constant](general/pack-name-is-a-computed-constant.md) — a pack is named by a string constant and keyed by a computed password, so neither is on disk; names read as records, not scanned
 - [Pack rebuild streams](general/pack-rebuild-streams.md) — rebuild streams a pack so a 372MB one fits and an encrypted entry needs no key; the footer is the game's business, not the engine's
+- [OPEN: two recovery tests fail on a clean tree](general/recovery-test-failures-open.md) — test_a_path_guard_that_fails_CLOSED_reports_success_having_done_nothing and test_repointing_is_idempotent_and_leaves_a_correct_verb_alone fail with the pack change stashed too; baseline, not a regression, and not to be fixed inside other work
 - [OPEN: pushed-slot naming](general/pushed-slot-naming-open.md) — three play-reported defects are one question (a snapshot read across a change); two fold witnesses built and reverted
 - [OPEN: reduced-divisor cascade](general/reduced-divisor-cascade-open.md) — a time cascade divides by an already-reduced value; wants a bgt oracle shape before any fix
 - [OPEN: early lift unsupported](general/early-lift-unsupported.md) — bgt early recovers the 2010-2012 generation, but bgt lift / as_disasm do not fully support it (tokens, _beh_4_, factory owner)
