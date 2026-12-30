@@ -10,6 +10,7 @@ Rolling record of `python -m pytest tests/` outcomes, per
 `nvgt_compiler.find_exe` auto-finds an nvgt engine — the engine-backed tests skip
 without one ([[nvgt-supported-angelscript-version]]).
 
+- 2026-12-30 (pack string-mode work): pytest is NOT installed on this machine, so each file was run with a stand-in runner instead of `pytest tests/`. tests/test_pack_modes.py 11 passed; tests/test_installer.py 3 passed; tests/test_recovery.py 2 failed, both pre-existing and unrelated ([[recovery-test-failures-open]]). No engine auto-found. No full-suite counts from this run; re-run properly where pytest exists.
 - 2026-12-25: 1226 passed, 70 skipped, 3 xfailed, 418 subtests, 0 failed (exit 0).
   An engine WAS auto-found (the 3 xfails are engine-backed), but which build was
   not confirmed. Background run after fast-forwarding to merge #35.
