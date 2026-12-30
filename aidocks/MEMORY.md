@@ -79,6 +79,7 @@
 - [elias is a compiled-in binding](general/elias-is-compiled-in-binding.md) — not a plugin; its methods are registration strings and elias.dll is delay-loaded; a registration is not a use
 - [tonvgt: the NVGT compiler is a free check](general/tonvgt-nvgt-compiler-is-free-check.md) — NVGT's console compiler judges every conversion, so a conversion that compiles is a cheap check on the recovery itself
 - [Installer read, not run](general/installer-read-not-run.md) — bgt installer reads an Inno Setup installer; the trap is Inno's exefilter rewriting call/jmp operands across the whole stream
+- [Pack entry modes](general/pack-entry-modes.md) — an entry is SWCR, string_encrypt or plain; `str::` selects the string mode, the string attempt cannot mangle plaintext because string_decrypt self-checks, and password_key has never been confirmed against a shipped pack
 - [SFPv pack format](general/sfpv-pack-format.md) — a header plus entries each repeating SFPv; a walk lands exactly on the declared count, but a count-bounded footer is the game's, not an error
 - [SWCR tag, not IV](general/swcr-tag-not-iv.md) — the 16-byte tag is a key-verification tag, tag == AES-ECB(key, 16 zeros), so one AES block confirms a key
 - [Pack KDF](general/pack-kdf.md) — key = SHA256(KDF(password)); four silent traps: signed char, C truncating division, salt order (password between the two), NUL scrub

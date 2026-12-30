@@ -26,6 +26,12 @@ You supply a key; it tells you whether the key is real and decrypts with it. See
 keys today (capture them at runtime).
 
 Plain `SHA256(password)` is specifically ruled out -- do not reintroduce it.
+
+`read_key` / `recover` / `extract` at the bottom of this module carry the key-field
+conventions published with x0's "BGT Pack Tools" (2018): `file::`, `hex::` and
+`str::`. The last one is not a key encoding at all -- it selects BGT's *string*
+encryption for an entry, which is a different mode from the SWCR one above, and it is
+how a pack from a game that `string_decrypt`s its own sounds opens at all.
 """
 
 import os
@@ -37,6 +43,11 @@ try:
     from Crypto.Cipher import AES
 except ImportError:
     from Cryptodome.Cipher import AES
+
+try:                      # installed as a package
+    from . import bgt_string_crypt
+except ImportError:       # run directly from a checkout
+    import bgt_string_crypt
 
 
 PACK_MAGIC = b"SFPv"
@@ -416,13 +427,207 @@ def tag_for_key(key: bytes) -> bytes:
     return AES.new(key, AES.MODE_ECB).encrypt(ZERO16)
 
 
+#: Key-field conventions published with x0's "BGT Pack Tools" (2018).
+KEY_FILE = "file::"
+KEY_HEX = "hex::"
+KEY_STRING = "str::"
+
+#: How one entry's payload is stored.
+PLAIN, SWCR, STRING = "plain", "swcr", "string"
+
+
+def read_key(spec: str, base_dir: str = ".") -> Tuple[bytes, bool]:
+    """Parse a key field the way the BGT Pack Tools frontend does.
+
+    Returns `(password, string_mode)`. The conventions, from its readme:
+
+      file::NAME   read the key from a file, one byte per character -- ANSI, so
+                   nothing is decoded or re-encoded. Interpreted first, and what
+                   it reads may itself carry the two prefixes below.
+      hex::DATA    two hex digits per byte. Decoded last.
+      str::DATA    switch from file-based encryption to string-based: the entry
+                   is a `string_encrypt` blob, opened with the password itself
+                   rather than with the pack's AES key. It has to come before
+                   `hex::`, because after hex decoding the text is bytes and the
+                   prefix would never be seen.
+
+    A key that itself contains `::` is given as hex with `3A` for each colon,
+    which is the readme's own workaround for it.
+
+    One trailing newline is stripped from a keyfile. An editor puts it there and
+    it is not part of the key; a key that genuinely ends in a newline is the one
+    case this gets wrong, and it is given as `hex::` instead.
+    """
+    text = spec
+    string_mode = False
+    if text.startswith(KEY_FILE):
+        with open(os.path.join(base_dir, text[len(KEY_FILE):]), "rb") as fh:
+            raw = fh.read()
+        if raw.endswith(b"\r\n"):
+            raw = raw[:-2]
+        elif raw.endswith(b"\n"):
+            raw = raw[:-1]
+        text = raw.decode("latin-1")
+    if text.startswith(KEY_STRING):
+        string_mode = True
+        text = text[len(KEY_STRING):]
+    if text.startswith(KEY_HEX):
+        try:
+            return bytes.fromhex(text[len(KEY_HEX):]), string_mode
+        except ValueError as exc:
+            raise PackError("hex:: key is not hex: %s" % exc)
+    if KEY_HEX in text or KEY_STRING in text:
+        raise PackError(
+            "%r: `str::` must come before `hex::` and neither may appear twice; "
+            "a key containing \"::\" goes in as hex with 3A for each colon" % spec)
+    return text.encode("latin-1"), string_mode
+
+
+def password_key(password: bytes) -> bytes:
+    """The AES key a SWCR entry uses for this password.
+
+    This is `bgt_string_crypt.pack_key`, which follows the same KDF-then-SHA256
+    path `string_decrypt` uses for its own key. It has NOT been confirmed against
+    a shipped pack, so treat it as a candidate: `recover` checks it against the
+    entry's 16-byte tag, and a wrong derivation shows up as "this key opened
+    nothing" rather than as garbage on disk.
+    """
+    return bgt_string_crypt.pack_key(password)
+
+
+def recover(entry: "Entry", password: Optional[bytes] = None,
+            key: Optional[bytes] = None,
+            string_mode: bool = True) -> Tuple[str, Optional[bytes]]:
+    """How one entry is stored, and its plaintext.
+
+    `(SWCR, plaintext)` -- an SWCR blob the key opened. A `None` plaintext means
+    it is encrypted and the key did not verify its tag, or no key was offered.
+    `(STRING, plaintext)` -- a `string_encrypt` blob the password opened.
+    `(PLAIN, payload)` -- stored as-is, and returned unchanged.
+
+    **The string attempt is safe to make on every entry.** `string_decrypt` is
+    self-checking -- the plaintext must start with `printf` and declare its own
+    length -- so a plaintext entry cannot be mangled by the attempt: the check
+    fails and the bytes come back exactly as they were. That matters because
+    "looks encrypted" is not a test; docker.pack's `create` and `help` are plain
+    CP1251 Russian text whose high bytes look like ciphertext to any heuristic.
+
+    What the check cannot do is tell genuine plaintext from a string-mode entry
+    under the wrong password: both come back PLAIN. `extract` therefore reports
+    the unverified count instead of presenting the whole tree as a success.
+    """
+    data = entry.data
+    if data is None:
+        raise PackError("%s: payload not loaded" % entry.name)
+    if entry.encrypted:
+        use = key
+        if use is None and password is not None:
+            use = password_key(password)
+        if use is None:
+            return SWCR, None
+        return SWCR, entry.decrypt(use)
+    if password is not None and string_mode:
+        plain = bgt_string_crypt.string_decrypt(data, password)
+        if plain is not None:
+            return STRING, plain
+    return PLAIN, data
+
+
+def _safe_target(root: str, name: str) -> Optional[str]:
+    """The file an entry name means under `root`, or None if it means outside.
+
+    Names come out of a game's own pack file and this runs on games nobody has
+    vetted, so an absolute path, a `..` component or a drive letter is refused
+    rather than written wherever it points.
+    """
+    parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
+    if (not parts or name[:1] in ("/", "\\") or any(p == ".." for p in parts)
+            or ":" in parts[0]):
+        return None
+    return os.path.join(root, *parts)
+
+
+def extract(path: str, out_dir: str, password: Optional[bytes] = None,
+            key: Optional[bytes] = None,
+            string_mode: bool = True) -> Dict[str, Any]:
+    """Write every entry under `out_dir` and say how each one was stored.
+
+    **An encrypted entry the key did not open is not written.** A tree of
+    ciphertext presented as a successful extraction is worse than a refusal,
+    because it becomes a port that runs silent and nobody knows why.
+
+    Returns counts per mode, plus three named lists: `locked` (SWCR entries the
+    key did not open), `unverified` (plain entries when a password was supplied
+    -- either genuinely plaintext or string-mode under the wrong password, and
+    the two are not distinguishable), and `refused` (names that would have
+    escaped `out_dir`).
+    """
+    version, entries = parse(path, load_data=True)
+    root = os.path.abspath(out_dir)
+    counts = {SWCR: 0, STRING: 0, PLAIN: 0}
+    written: List[str] = []
+    locked: List[str] = []
+    unverified: List[str] = []
+    refused: List[str] = []
+    for entry in entries:
+        target = _safe_target(root, entry.name)
+        if target is None:
+            refused.append(entry.name)
+            continue
+        mode, plain = recover(entry, password=password, key=key,
+                              string_mode=string_mode)
+        if mode == SWCR and plain is None:
+            locked.append(entry.name)
+            continue
+        if mode == PLAIN and password is not None:
+            unverified.append(entry.name)
+        os.makedirs(os.path.dirname(target) or root, exist_ok=True)
+        with open(target, "wb") as fh:
+            fh.write(plain)
+        counts[mode] += 1
+        written.append(entry.name)
+    return {"version": version, "entries": len(entries),
+            "written": len(written), SWCR: counts[SWCR], STRING: counts[STRING],
+            PLAIN: counts[PLAIN], "locked": locked, "unverified": unverified,
+            "refused": refused}
+
+
 if __name__ == "__main__":
     import sys
-    for path in sys.argv[1:]:
-        version, entries = parse(path, load_data=True)
-        enc = sum(1 for e in entries if e.encrypted)
-        tags = tag_index(entries)
-        print("%s: v%d, %d entries, %d encrypted, %d distinct keys"
-              % (os.path.basename(path), version, len(entries), enc, len(tags)))
-        for e in entries[:5]:
-            print("   ", e)
+    spec = out = None
+    paths = []
+    argv = sys.argv[1:]
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--extract" and i + 1 < len(argv):
+            out = argv[i + 1]
+            i += 2
+        elif argv[i] == "--key" and i + 1 < len(argv):
+            spec = argv[i + 1]
+            i += 2
+        else:
+            paths.append(argv[i])
+            i += 1
+    password, string_mode = read_key(spec) if spec is not None else (None, True)
+    for path in paths:
+        if out is None:
+            version, entries = parse(path, load_data=True)
+            enc = sum(1 for e in entries if e.encrypted)
+            tags = tag_index(entries)
+            print("%s: v%d, %d entries, %d encrypted, %d distinct keys"
+                  % (os.path.basename(path), version, len(entries), enc, len(tags)))
+            for e in entries[:5]:
+                print("   ", e)
+            continue
+        result = extract(path, out, password=password,
+                         key=None if (password is None or string_mode)
+                         else password_key(password),
+                         string_mode=string_mode)
+        print("%s: v%d, %d entries -> %d written (swcr %d, string %d, plain %d)"
+              % (os.path.basename(path), result["version"], result["entries"],
+                 result["written"], result[SWCR], result[STRING], result[PLAIN]))
+        for label in ("locked", "unverified", "refused"):
+            names = result[label]
+            if names:
+                print("   %s %d: %s%s" % (label, len(names), ", ".join(names[:8]),
+                                          " ..." if len(names) > 8 else ""))
